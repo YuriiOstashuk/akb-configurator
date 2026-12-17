@@ -1,0 +1,3114 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Конфігуратор збірки АКБ 3D / 2D</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 та OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <!-- Шрифт Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f3f4f6;
+      color: #111827;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+    .pill-btn {
+      transition: all 0.15s ease;
+      cursor: pointer;
+      user-select: none;
+    }
+    .pill-btn-active {
+      background-color: #18181b;
+      color: #ffffff;
+      border-color: #18181b;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+    }
+    .pill-btn-inactive {
+      background-color: #ffffff;
+      color: #374151;
+      border-color: #d1d5db;
+    }
+    .pill-btn-inactive:hover {
+      background-color: #f9fafb;
+      border-color: #9ca3af;
+    }
+    .stepper-box {
+      background-color: #f3f4f6;
+      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 6px;
+      border: 1px solid #e5e7eb;
+    }
+    .stepper-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 18px;
+      color: #1f2937;
+      transition: background-color 0.15s;
+      flex-shrink: 0;
+    }
+    .stepper-btn:hover { background-color: #e5e7eb; }
+    .stepper-btn:active { background-color: #d1d5db; }
+    .stepper-box-sm {
+      background-color: #ffffff;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 4px;
+      border: 1px solid #d1d5db;
+    }
+    .stepper-btn-sm {
+      width: 28px;
+      height: 28px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 16px;
+      color: #1f2937;
+      transition: background-color 0.15s;
+      flex-shrink: 0;
+    }
+    .stepper-btn-sm:hover { background-color: #e5e7eb; }
+    .stepper-btn-sm:active { background-color: #d1d5db; }
+    .custom-slot-btn {
+      position: absolute;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      line-height: 1;
+      transition: transform 0.08s ease, background-color 0.1s ease, border-color 0.1s ease;
+      user-select: none;
+    }
+    .custom-slot-btn:active { transform: scale(0.92); }
+    .custom-select {
+      appearance: none;
+      -webkit-appearance: none;
+      -moz-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23374151' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 14px center;
+      background-size: 16px 16px;
+      padding-right: 40px !important;
+    }
+    #viewport-3d {
+      width: 100%;
+      height: 410px;
+      border-radius: 1rem;
+      overflow: hidden;
+      background: linear-gradient(180deg, #e8edf3 0%, #dde4ec 100%);
+      position: relative;
+      touch-action: none;
+    }
+    @media (min-width: 1024px) {
+      #viewport-3d { height: 500px; }
+    }
+    .toast-enter {
+      animation: fadeSlideUp 0.2s ease-out forwards;
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px) translateX(-50%); }
+      to { opacity: 1; transform: translateY(0) translateX(-50%); }
+    }
+  </style>
+</head>
+<body class="antialiased">
+
+  <!-- Шапка -->
+  <header class="bg-white border-b border-gray-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 pl-12 sm:pl-4 sm:px-6 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-zinc-900 text-white font-extrabold text-xs flex items-center justify-center shrink-0">3D</div>
+        <h1 class="text-sm sm:text-base font-extrabold text-zinc-900 truncate">Конфігуратор збірки АКБ</h1>
+      </div>
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button type="button" id="btn-reset-all" title="Скинути все до стандарту 10S1P" aria-label="Скинути все до стандарту 10S1P" class="px-2.5 sm:px-3 py-1.5 rounded-full border border-red-200 bg-red-50 hover:bg-red-100 text-xs font-bold text-red-700 flex items-center gap-1 transition">
+          <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          <span class="hidden sm:inline">Скинути все</span>
+        </button>
+        <button type="button" id="btn-open-guide" class="px-3 py-1.5 rounded-full border border-gray-300 bg-white hover:bg-gray-50 text-xs font-bold text-zinc-800 flex items-center gap-1 transition">
+          <span class="w-4 h-4 rounded-full bg-zinc-900 text-white text-[10px] flex items-center justify-center">?</span>
+          <span class="hidden sm:inline">Підказки</span>
+        </button>
+        <button type="button" id="btn-copy-spec" class="px-3 py-1.5 rounded-full bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold flex items-center gap-1.5 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          <span class="hidden sm:inline">Скопіювати специфікацію</span>
+          <span class="sm:hidden">Копія</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-3 sm:px-6 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+    <!-- ЛІВА КОЛОНКА: НАЛАШТУВАННЯ -->
+    <section class="lg:col-span-5 space-y-4">
+      <div class="bg-white rounded-3xl border border-gray-200 p-4 sm:p-5 shadow-sm space-y-5">
+
+        <!-- Конфігурація S / P -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-extrabold text-zinc-900">Схема збірки (S × P)</h2>
+            <span id="total-cells-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-zinc-100 text-zinc-800">10 шт.</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 mb-1.5">Послідовно (S — напруга)</label>
+              <div class="stepper-box w-full">
+                <button type="button" id="btn-s-minus" class="stepper-btn">−</button>
+                <div class="text-center">
+                  <span id="val-s" class="text-base font-extrabold text-zinc-900">10</span>
+                  <span class="text-xs font-bold text-gray-400">S</span>
+                </div>
+                <button type="button" id="btn-s-plus" class="stepper-btn">+</button>
+              </div>
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1.5 gap-1">
+                <label class="block text-xs font-semibold text-gray-600">Паралельно (P — ємність)</label>
+                <span id="auto-p-badge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">авто від форми</span>
+              </div>
+              <div id="p-stepper-box" class="stepper-box w-full">
+                <button type="button" id="btn-p-minus" class="stepper-btn">−</button>
+                <div class="text-center">
+                  <span id="val-p" class="text-base font-extrabold text-zinc-900">1</span>
+                  <span class="text-xs font-bold text-gray-400">P</span>
+                </div>
+                <button type="button" id="btn-p-plus" class="stepper-btn">+</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-preset-s="10" data-preset-p="4" class="preset-sp-btn px-2.5 py-1 rounded-full bg-gray-100 hover:bg-gray-200 text-[11px] font-bold text-gray-700 transition">36V 10S4P</button>
+            <button type="button" data-preset-s="10" data-preset-p="5" class="preset-sp-btn px-2.5 py-1 rounded-full bg-gray-100 hover:bg-gray-200 text-[11px] font-bold text-gray-700 transition">36V 10S5P</button>
+            <button type="button" data-preset-s="13" data-preset-p="4" class="preset-sp-btn px-2.5 py-1 rounded-full bg-gray-100 hover:bg-gray-200 text-[11px] font-bold text-gray-700 transition">48V 13S4P</button>
+            <button type="button" data-preset-s="13" data-preset-p="5" class="preset-sp-btn px-2.5 py-1 rounded-full bg-gray-100 hover:bg-gray-200 text-[11px] font-bold text-gray-700 transition">48V 13S5P</button>
+            <button type="button" data-preset-s="16" data-preset-p="4" class="preset-sp-btn px-2.5 py-1 rounded-full bg-gray-100 hover:bg-gray-200 text-[11px] font-bold text-gray-700 transition">60V 16S4P</button>
+          </div>
+        </div>
+
+        <!-- Вибір елемента -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label for="sel-cell" class="text-sm font-bold text-zinc-900">Елементи</label>
+            <div class="flex gap-1">
+              <button type="button" data-fmt="all" class="fmt-filter-btn px-2 py-0.5 rounded-full text-[11px] font-bold bg-zinc-900 text-white">Усі</button>
+              <button type="button" data-fmt="18650" class="fmt-filter-btn px-2 py-0.5 rounded-full text-[11px] font-bold bg-gray-100 text-gray-600">18650</button>
+              <button type="button" data-fmt="21700" class="fmt-filter-btn px-2 py-0.5 rounded-full text-[11px] font-bold bg-gray-100 text-gray-600">21700</button>
+            </div>
+          </div>
+          <select id="sel-cell" class="custom-select w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm font-semibold text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900"></select>
+          <div class="flex flex-wrap gap-2 text-[11px] text-gray-500 font-medium">
+            <span>Ресурс: <strong id="meta-cycles" class="text-gray-800">~800 циклів</strong></span>
+            <span>•</span>
+            <span>Заряд: <strong id="meta-charge" class="text-gray-800">1C</strong></span>
+            <span>•</span>
+            <span>Вага: <strong id="meta-weight" class="text-gray-800">45 г</strong></span>
+          </div>
+
+          <!-- Кастомні параметри комірки -->
+          <div id="custom-cell-panel" class="hidden bg-zinc-50 border border-zinc-200 rounded-2xl p-3 grid grid-cols-3 gap-2 text-xs">
+            <label class="block"><span class="text-gray-500 font-semibold">D (мм)</span><input type="number" id="inp-cell-d" step="0.1" value="18.3" class="mt-0.5 w-full rounded-lg border border-gray-300 px-2 py-1 font-bold" /></label>
+            <label class="block"><span class="text-gray-500 font-semibold">H (мм)</span><input type="number" id="inp-cell-h" step="0.1" value="65.0" class="mt-0.5 w-full rounded-lg border border-gray-300 px-2 py-1 font-bold" /></label>
+            <label class="block"><span class="text-gray-500 font-semibold">Вага (г)</span><input type="number" id="inp-cell-w" step="1" value="46" class="mt-0.5 w-full rounded-lg border border-gray-300 px-2 py-1 font-bold" /></label>
+            <label class="block"><span class="text-gray-500 font-semibold">мА·год</span><input type="number" id="inp-cell-cap" step="50" value="3000" class="mt-0.5 w-full rounded-lg border border-gray-300 px-2 py-1 font-bold" /></label>
+            <label class="block"><span class="text-gray-500 font-semibold">ACIR мОм</span><input type="number" id="inp-cell-ir" step="1" value="18" class="mt-0.5 w-full rounded-lg border border-gray-300 px-2 py-1 font-bold" /></label>
+            <label class="block"><span class="text-gray-500 font-semibold">Макс. А</span><input type="number" id="inp-cell-amp" step="1" value="15" class="mt-0.5 w-full rounded-lg border border-gray-300 px-2 py-1 font-bold" /></label>
+          </div>
+        </div>
+
+        <!-- Форма -->
+        <div class="space-y-2">
+          <label class="block text-sm font-bold text-zinc-900">Форма акумулятора</label>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-shape="block" class="shape-btn pill-btn pill-btn-active px-3.5 py-2 rounded-full border text-xs sm:text-sm font-semibold">Брусок</button>
+            <button type="button" data-shape="long" class="shape-btn pill-btn pill-btn-inactive px-3.5 py-2 rounded-full border text-xs sm:text-sm font-semibold">Довгий</button>
+            <button type="button" data-shape="stepped" class="shape-btn pill-btn pill-btn-inactive px-3.5 py-2 rounded-full border text-xs sm:text-sm font-semibold">Сходинкою (навскіс)</button>
+            <button type="button" data-shape="triangle" class="shape-btn pill-btn pill-btn-inactive px-3.5 py-2 rounded-full border text-xs sm:text-sm font-semibold">Трикутник під раму</button>
+            <button type="button" data-shape="custom" class="shape-btn pill-btn pill-btn-inactive px-3.5 py-2 rounded-full border text-xs sm:text-sm font-semibold">Своя форма</button>
+          </div>
+        </div>
+
+        <!-- Редактор "Своя форма" -->
+        <div id="custom-shape-editor" class="hidden bg-zinc-50 border border-zinc-200 rounded-2xl p-3 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-1.5 text-xs">
+            <span class="font-bold text-zinc-800">Конструктор «Своя форма»</span>
+            <span id="custom-slot-counter" class="font-extrabold text-zinc-900 bg-white border border-gray-200 px-2.5 py-0.5 rounded-full">Обрано: 40 шт.</span>
+          </div>
+
+          <div class="space-y-1">
+            <div class="text-[11px] font-semibold text-gray-500">Розміщення елементів:</div>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-packing="grid_bare" class="custom-pack-btn px-2.5 py-1.5 rounded-full border text-[11px] font-bold transition">Рівно (без холдерів)</button>
+              <button type="button" data-packing="grid" class="custom-pack-btn px-2.5 py-1.5 rounded-full border text-[11px] font-bold transition">Рівно (холдери)</button>
+              <button type="button" data-packing="hex" class="custom-pack-btn px-2.5 py-1.5 rounded-full border text-[11px] font-bold transition">Макс. економія (сотами)</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div>
+              <span class="block text-[11px] font-semibold text-gray-500 mb-1">Послідовно (S)</span>
+              <div class="stepper-box-sm">
+                <button type="button" id="btn-cs-s-minus" class="stepper-btn-sm">−</button>
+                <span class="font-extrabold text-zinc-900"><span id="val-cs-s">10</span><span class="text-gray-400 text-[11px] ml-0.5">S</span></span>
+                <button type="button" id="btn-cs-s-plus" class="stepper-btn-sm">+</button>
+              </div>
+            </div>
+            <div>
+              <span class="block text-[11px] font-semibold text-gray-500 mb-1">Шарів (поверхів)</span>
+              <div class="stepper-box-sm">
+                <button type="button" id="btn-cs-l-minus" class="stepper-btn-sm">−</button>
+                <span class="font-extrabold text-zinc-900"><span id="val-cs-l">1</span><span class="text-gray-400 text-[11px] ml-0.5">ш.</span></span>
+                <button type="button" id="btn-cs-l-plus" class="stepper-btn-sm">+</button>
+              </div>
+            </div>
+            <div>
+              <span class="block text-[11px] font-semibold text-gray-500 mb-1">Стовпців (ширина)</span>
+              <div class="stepper-box-sm">
+                <button type="button" id="btn-cs-cols-minus" class="stepper-btn-sm">−</button>
+                <span id="val-cs-cols" class="font-extrabold text-zinc-900">4</span>
+                <button type="button" id="btn-cs-cols-plus" class="stepper-btn-sm">+</button>
+              </div>
+            </div>
+            <div>
+              <span class="block text-[11px] font-semibold text-gray-500 mb-1">Рядів (довжина)</span>
+              <div class="stepper-box-sm">
+                <button type="button" id="btn-cs-rows-minus" class="stepper-btn-sm">−</button>
+                <span id="val-cs-rows" class="font-extrabold text-zinc-900">12</span>
+                <button type="button" id="btn-cs-rows-plus" class="stepper-btn-sm">+</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="custom-formula-box" class="rounded-xl p-2.5 border text-xs leading-snug bg-emerald-50 border-emerald-200 text-emerald-950">
+            10S × 4P = 40 шт. (ідеально рівно!)
+          </div>
+
+          <div class="overflow-x-auto bg-white border border-gray-200 rounded-xl p-3">
+            <div id="custom-grid-container" class="relative mx-auto"></div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <span class="text-gray-500">Натискайте (або тягніть мишкою) по слотах</span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" id="btn-custom-fill-sp" class="px-2.5 py-1 rounded-full bg-white border border-gray-300 hover:bg-gray-100 text-zinc-800 font-semibold transition">Під S×P</button>
+              <button type="button" id="btn-custom-fill-all" class="px-2.5 py-1 rounded-full bg-white border border-gray-300 hover:bg-gray-100 text-zinc-800 font-semibold transition">Заповнити</button>
+              <button type="button" id="btn-custom-clear" class="px-2.5 py-1 rounded-full bg-white border border-red-200 hover:bg-red-50 text-red-700 font-semibold transition">Очистити</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Укладка -->
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-1">
+            <label class="block text-sm font-bold text-zinc-900">Укладка</label>
+            <span id="packing-pitch-badge" class="text-[11px] font-semibold text-gray-500">крок 20.2 мм • з холдерами</span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-packing="hex" class="packing-btn pill-btn pill-btn-inactive px-3.5 py-2 rounded-full border text-xs sm:text-sm font-semibold">Сотами — щільніше</button>
+            <button type="button" data-packing="grid_bare" class="packing-btn pill-btn pill-btn-inactive px-3.5 py-2 rounded-full border text-xs sm:text-sm font-semibold">Рівно — без холдерів</button>
+            <button type="button" data-packing="grid" class="packing-btn pill-btn pill-btn-active px-3.5 py-2 rounded-full border text-xs sm:text-sm font-semibold">Рівними рядами — під холдери</button>
+          </div>
+        </div>
+
+        <!-- Ширина і Шари -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1.5">Банок у ширину</label>
+            <div class="stepper-box w-full">
+              <button type="button" id="btn-w-minus" class="stepper-btn">−</button>
+              <span id="val-width" class="text-base font-extrabold text-zinc-900">5</span>
+              <button type="button" id="btn-w-plus" class="stepper-btn">+</button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1.5">Шарів у висоту</label>
+            <div class="stepper-box w-full">
+              <button type="button" id="btn-l-minus" class="stepper-btn">−</button>
+              <span id="val-layers" class="text-base font-extrabold text-zinc-900">1</span>
+              <button type="button" id="btn-l-plus" class="stepper-btn">+</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Опції конструкції -->
+        <div class="space-y-2 text-xs">
+          <label class="flex items-center gap-2.5 cursor-pointer select-none">
+            <input type="checkbox" id="chk-bms-space" checked class="w-4 h-4 rounded text-zinc-900 focus:ring-zinc-900" />
+            <span class="font-medium text-gray-700">Запас під ізоляцію / текстоліт (+2.5–3 мм) та BMS (+22 мм)</span>
+          </label>
+          <label class="flex items-center gap-2.5 cursor-pointer select-none">
+            <input type="checkbox" id="chk-copper" class="w-4 h-4 rounded text-zinc-900 focus:ring-zinc-900" />
+            <span class="font-medium text-gray-700">Мідь + нікель (сендвіч шина — нижчий опір)</span>
+          </label>
+          <label class="flex items-center gap-2.5 cursor-pointer select-none">
+            <input type="checkbox" id="chk-strip-holes" checked class="w-4 h-4 rounded text-zinc-900 focus:ring-zinc-900" />
+            <span class="font-medium text-gray-700">Отвори в шинах (як у заводських стрічках під зварку)</span>
+          </label>
+        </div>
+
+        <!-- Стрес-тест під контролер -->
+        <div class="border-t border-gray-100 pt-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <label for="inp-ctrl-amp" class="text-sm font-bold text-zinc-900">Макс. струм контролера (А)</label>
+            <span id="stress-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">Норма</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <input type="number" id="inp-ctrl-amp" value="18" min="1" max="300" step="1" class="w-24 rounded-xl border border-gray-300 px-3 py-2 text-sm font-extrabold text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900" />
+            <button type="button" id="btn-awg-quick" class="flex-1 text-left px-3 py-2 rounded-xl bg-zinc-50 hover:bg-zinc-100 border border-zinc-200 text-[11px] text-zinc-700 font-medium transition">
+              <span id="awg-quick-text">Кабель: <strong>14 AWG</strong> • Роз'єм: <strong>XT60</strong> • BMS: <strong>≥ 25 А</strong></span>
+            </button>
+          </div>
+          <div id="stress-banner" class="rounded-2xl p-3 border text-xs leading-relaxed bg-emerald-50/80 border-emerald-200 text-emerald-900"></div>
+          <div class="grid grid-cols-4 gap-2 text-center">
+            <div class="bg-gray-50 rounded-xl p-2 border border-gray-100">
+              <div class="text-[10px] font-semibold text-gray-500">На банку</div>
+              <div id="stat-cell-amp" class="text-xs font-extrabold text-zinc-900 mt-0.5">—</div>
+            </div>
+            <div class="bg-gray-50 rounded-xl p-2 border border-gray-100">
+              <div class="text-[10px] font-semibold text-gray-500">DCIR</div>
+              <div id="stat-dcir" class="text-xs font-extrabold text-zinc-900 mt-0.5">—</div>
+            </div>
+            <div class="bg-gray-50 rounded-xl p-2 border border-gray-100">
+              <div class="text-[10px] font-semibold text-gray-500">Просадка</div>
+              <div id="stat-sag" class="text-xs font-extrabold text-zinc-900 mt-0.5">—</div>
+            </div>
+            <div class="bg-gray-50 rounded-xl p-2 border border-gray-100">
+              <div class="text-[10px] font-semibold text-gray-500">Нагрів</div>
+              <div id="stat-heat" class="text-xs font-extrabold text-zinc-900 mt-0.5">—</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Кошторис -->
+        <details class="border-t border-gray-100 pt-3">
+          <summary class="text-xs font-bold text-zinc-800 cursor-pointer select-none flex items-center justify-between py-1">
+            <span>Калькулятор собівартості та ціни для клієнта</span>
+            <span id="cost-total" class="text-sm font-extrabold text-zinc-900">0 грн</span>
+          </summary>
+          <div class="grid grid-cols-3 gap-2 mt-3 text-xs">
+            <label class="block"><span class="text-gray-500 font-semibold">Банка, грн</span><input type="number" id="inp-price-cell" value="75" class="mt-1 w-full rounded-lg border border-gray-300 px-2 py-1.5 font-bold" /></label>
+            <label class="block"><span class="text-gray-500 font-semibold">BMS+матер.</span><input type="number" id="inp-price-bms" value="850" class="mt-1 w-full rounded-lg border border-gray-300 px-2 py-1.5 font-bold" /></label>
+            <label class="block"><span class="text-gray-500 font-semibold">Робота, грн</span><input type="number" id="inp-price-work" value="1200" class="mt-1 w-full rounded-lg border border-gray-300 px-2 py-1.5 font-bold" /></label>
+          </div>
+          <div class="flex justify-between items-center mt-2 text-xs text-gray-500">
+            <span>Матеріали: <strong id="cost-materials" class="text-gray-800">0 грн</strong></span>
+          </div>
+        </details>
+
+      </div>
+    </section>
+
+    <!-- ПРАВА КОЛОНКА: 3D / 2D ВІЗУАЛІЗАЦІЯ -->
+    <section class="lg:col-span-7 space-y-4">
+      <div class="bg-white rounded-3xl border border-gray-200 p-4 sm:p-5 shadow-sm space-y-3">
+
+        <!-- Перемикачі режимів + Габарити -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" id="btn-mode-3d" class="pill-btn pill-btn-active px-3.5 py-1.5 rounded-full border text-xs font-bold">Як буде (3D)</button>
+            <button type="button" id="btn-mode-2d" class="pill-btn pill-btn-inactive px-3.5 py-1.5 rounded-full border text-xs font-bold">Схема груп</button>
+            <span class="w-px h-5 bg-gray-200 mx-0.5 hidden sm:inline-block"></span>
+            <button type="button" id="btn-color-real" class="pill-btn pill-btn-active px-3 py-1.5 rounded-full border text-xs font-bold">Як справжні</button>
+            <button type="button" id="btn-color-groups" class="pill-btn pill-btn-inactive px-3 py-1.5 rounded-full border text-xs font-bold">Кольори груп</button>
+          </div>
+          <div class="text-right">
+            <div id="dim-display" class="text-base sm:text-lg font-extrabold text-zinc-900 leading-tight">85 × 71 × 222 мм ≈</div>
+            <div id="weight-display" class="text-xs font-bold text-gray-500">2,16 кг</div>
+          </div>
+        </div>
+
+        <!-- 3D СЦЕНА -->
+        <div id="container-3d" class="relative">
+          <div id="viewport-3d"></div>
+
+          <!-- Верхня панель керування поверх 3D -->
+          <div class="absolute top-2.5 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-1.5 pointer-events-none">
+            <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto">
+              <button type="button" id="btn-toggle-nickel" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-zinc-900 text-white shadow-sm">Шини: Увімк</button>
+              <button type="button" id="btn-toggle-xray" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/95 text-zinc-800 border border-gray-300 shadow-sm">Рентген</button>
+              <button type="button" id="btn-flip-view" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/95 text-zinc-800 border border-gray-300 shadow-sm">Зверху / Знизу</button>
+              <button type="button" id="btn-toggle-labels" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-zinc-900 text-white shadow-sm">Мітки</button>
+            </div>
+            <div id="xray-filter-group" class="hidden flex items-center gap-1 bg-white/95 rounded-full p-0.5 border border-gray-300 shadow-sm pointer-events-auto">
+              <button type="button" data-xray-filter="both" class="xray-filter-btn px-2 py-0.5 rounded-full text-[10px] font-bold bg-zinc-900 text-white">Обидва</button>
+              <button type="button" data-xray-filter="top" class="xray-filter-btn px-2 py-0.5 rounded-full text-[10px] font-bold text-sky-700">Верх</button>
+              <button type="button" data-xray-filter="bottom" class="xray-filter-btn px-2 py-0.5 rounded-full text-[10px] font-bold text-orange-700">Низ</button>
+            </div>
+          </div>
+
+          <!-- Легенда полярності / рентгену -->
+          <div class="absolute bottom-2.5 left-2.5 right-2.5 flex flex-wrap items-end justify-between gap-2 pointer-events-none">
+            <div class="space-y-1">
+              <div id="xray-legend" class="hidden bg-white/90 backdrop-blur-sm px-2.5 py-1 rounded-full border border-gray-200 text-[10px] font-bold flex items-center gap-2.5">
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-sky-600 inline-block"></span> Верх</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-orange-500 inline-block"></span> Низ</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500 inline-block"></span> B0 (−)</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-red-500 inline-block"></span> B+</span>
+              </div>
+              <div class="bg-white/85 backdrop-blur-sm px-2.5 py-1 rounded-full border border-gray-200 text-[10px] font-semibold text-gray-700 flex flex-wrap items-center gap-2.5">
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-zinc-800 inline-block"></span> Мінус (−)</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-white border border-rose-500 text-rose-600 font-extrabold text-[8px] leading-none flex items-center justify-center">+</span> Плюс (+)</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 border border-amber-700 inline-block"></span> B1..BN</span>
+                <span class="hidden sm:inline text-gray-400">• Крутити: миша / палець</span>
+              </div>
+            </div>
+            <button type="button" id="btn-reset-cam" class="pointer-events-auto px-3 py-1 rounded-full bg-white/95 hover:bg-white border border-gray-300 text-[11px] font-bold text-zinc-800 shadow-sm">Центрувати</button>
+          </div>
+        </div>
+
+        <!-- 2D СХЕМА ГРУП (ДЗЕРКАЛЬНА) -->
+        <div id="container-2d" class="hidden space-y-3"></div>
+
+        <!-- Підсумкові електричні картки -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+          <div class="bg-gray-50 rounded-2xl p-3 border border-gray-100">
+            <div class="text-[11px] font-semibold text-gray-500">Номінал / Повний</div>
+            <div id="elec-volt" class="text-sm font-extrabold text-zinc-900 mt-0.5">36.5 В / 42.0 В</div>
+            <div id="elec-cutoff" class="text-[10px] font-semibold text-gray-400 mt-0.5">Відсічка: 30.0 В</div>
+          </div>
+          <div class="bg-gray-50 rounded-2xl p-3 border border-gray-100">
+            <div class="text-[11px] font-semibold text-gray-500">Ємність збірки</div>
+            <div id="elec-cap" class="text-sm font-extrabold text-zinc-900 mt-0.5">2.5 А·год</div>
+            <div id="elec-cells-count" class="text-[10px] font-semibold text-gray-400 mt-0.5">10S1P (10 шт.)</div>
+          </div>
+          <div class="bg-gray-50 rounded-2xl p-3 border border-gray-100">
+            <div class="text-[11px] font-semibold text-gray-500">Запас енергії</div>
+            <div id="elec-wh" class="text-sm font-extrabold text-zinc-900 mt-0.5">91 Вт·год</div>
+            <div id="elec-range" class="text-[10px] font-semibold text-gray-400 mt-0.5">~7–8 км пробігу</div>
+          </div>
+          <div class="bg-gray-50 rounded-2xl p-3 border border-gray-100">
+            <div class="text-[11px] font-semibold text-gray-500">Макс. струм АКБ</div>
+            <div id="elec-max-amp" class="text-sm font-extrabold text-zinc-900 mt-0.5">20 А (730 Вт)</div>
+            <div id="elec-charge" class="text-[10px] font-semibold text-gray-400 mt-0.5">Заряд: 1–2 А</div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <!-- Модальне вікно «Довідник майстра» -->
+  <div id="guide-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-white rounded-3xl border border-gray-200 max-w-2xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-gray-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-zinc-900">Довідник майстра</h3>
+          <p class="text-[11px] text-gray-500 font-medium">Підсвічування автоматично під ваш поточний струм контролера</p>
+        </div>
+        <button type="button" id="btn-close-guide" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center font-bold text-gray-700">✕</button>
+      </div>
+      <div class="px-5 pt-3 flex flex-wrap gap-1.5 border-b border-gray-100 pb-3">
+        <button type="button" data-gtab="awg" class="guide-tab-btn px-3 py-1.5 rounded-full text-xs font-bold bg-zinc-900 text-white">Кабель AWG</button>
+        <button type="button" data-gtab="busbar" class="guide-tab-btn px-3 py-1.5 rounded-full text-xs font-bold bg-gray-100 text-gray-700">Шини</button>
+        <button type="button" data-gtab="bms" class="guide-tab-btn px-3 py-1.5 rounded-full text-xs font-bold bg-gray-100 text-gray-700">BMS і роз'єми</button>
+        <button type="button" data-gtab="volt" class="guide-tab-btn px-3 py-1.5 rounded-full text-xs font-bold bg-gray-100 text-gray-700">Напруги S</button>
+      </div>
+      <div id="guide-content" class="p-5 overflow-y-auto text-xs space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-zinc-900 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg"></div>
+
+  <script>
+    // =========================================================================
+    // 1. БАЗА ЕЛЕМЕНТІВ (10 × 18650 + 10 × 21700 + ВЛАСНИЙ)
+    // =========================================================================
+    const CELL_DATABASE = {
+      // 18650 (10 моделей)
+      eve25p:      { name: 'EVE INR18650-25P (2500 мАг, 20 А)',       format: '18650', d: 18.3, h: 65.0, weight: 45, cap: 2500, acir: 14, dcir: 22, maxAmp: 20,  maxAmpCold: 15, chargeC: 1.0, cycles: 800,  vNom: 3.65, wrapColor: '#34d399', label: 'EVE 25P' },
+      eve33v:      { name: 'EVE INR18650-33V (3200 мАг, 10 А)',       format: '18650', d: 18.3, h: 65.0, weight: 47, cap: 3200, acir: 22, dcir: 36, maxAmp: 10,  maxAmpCold: 6,  chargeC: 1.0, cycles: 900,  vNom: 3.65, wrapColor: '#86efac', label: 'EVE 33V' },
+      dmegc29e:    { name: 'DMEGC INR18650-29E (2900 мАг, 8.7 А)',    format: '18650', d: 18.3, h: 65.0, weight: 46, cap: 2900, acir: 23, dcir: 37, maxAmp: 8.7, maxAmpCold: 5,  chargeC: 0.5, cycles: 1000, vNom: 3.65, wrapColor: '#60a5fa', label: 'DMEGC 29E' },
+      dmegc30p:    { name: 'DMEGC INR18650-30P (3000 мАг, 15 А)',     format: '18650', d: 18.3, h: 65.0, weight: 47, cap: 3000, acir: 16, dcir: 26, maxAmp: 15,  maxAmpCold: 10, chargeC: 1.0, cycles: 800,  vNom: 3.65, wrapColor: '#a78bfa', label: 'DMEGC 30P' },
+      terrae30e:   { name: 'TerraE INR18650-30E (3000 мАг, 6 А)',     format: '18650', d: 18.3, h: 65.0, weight: 46, cap: 3000, acir: 23, dcir: 37, maxAmp: 6,   maxAmpCold: 3,  chargeC: 0.3, cycles: 500,  vNom: 3.65, wrapColor: '#38bdf8', label: 'TerraE 30E' },
+      samsung30q:  { name: 'Samsung INR18650-30Q (3000 мАг, 15 А)',   format: '18650', d: 18.3, h: 65.0, weight: 48, cap: 3000, acir: 15, dcir: 24, maxAmp: 15,  maxAmpCold: 10, chargeC: 1.0, cycles: 600,  vNom: 3.65, wrapColor: '#f472b6', label: 'SAM 30Q' },
+      samsung35e:  { name: 'Samsung INR18650-35E (3450 мАг, 8 А)',    format: '18650', d: 18.3, h: 65.0, weight: 49, cap: 3450, acir: 24, dcir: 38, maxAmp: 8,   maxAmpCold: 4,  chargeC: 0.5, cycles: 500,  vNom: 3.65, wrapColor: '#f9a8d4', label: 'SAM 35E' },
+      lgmj1:       { name: 'LG INR18650-MJ1 (3500 мАг, 10 А)',        format: '18650', d: 18.3, h: 65.0, weight: 49, cap: 3500, acir: 25, dcir: 40, maxAmp: 10,  maxAmpCold: 5,  chargeC: 0.5, cycles: 500,  vNom: 3.65, wrapColor: '#4ade80', label: 'LG MJ1' },
+      muratavtc6:  { name: 'Murata / Sony VTC6 (3000 мАг, 15–30 А)',  format: '18650', d: 18.3, h: 65.0, weight: 47, cap: 3000, acir: 13, dcir: 20, maxAmp: 20,  maxAmpCold: 15, chargeC: 1.0, cycles: 600,  vNom: 3.65, wrapColor: '#22c55e', label: 'VTC6' },
+      tenpower25:  { name: 'Tenpower INR18650-25PG (2500 мАг, 20 А)', format: '18650', d: 18.3, h: 65.0, weight: 45, cap: 2500, acir: 13, dcir: 21, maxAmp: 20,  maxAmpCold: 15, chargeC: 1.0, cycles: 800,  vNom: 3.65, wrapColor: '#fbbf24', label: 'TEN 25PG' },
+      // 21700 (10 моделей)
+      eve40p:      { name: 'EVE INR21700-40P (4000 мАг, 30 А)',       format: '21700', d: 21.3, h: 70.2, weight: 69, cap: 4000, acir: 12, dcir: 19, maxAmp: 30,  maxAmpCold: 20, chargeC: 1.0, cycles: 800,  vNom: 3.65, wrapColor: '#2dd4bf', label: 'EVE 40P' },
+      eve50e:      { name: 'EVE INR21700-50E (5000 мАг, 15 А)',       format: '21700', d: 21.3, h: 70.2, weight: 69, cap: 5000, acir: 18, dcir: 28, maxAmp: 15,  maxAmpCold: 8,  chargeC: 0.5, cycles: 800,  vNom: 3.65, wrapColor: '#38bdf8', label: 'EVE 50E' },
+      samsung50s:  { name: 'Samsung INR21700-50S (5000 мАг, 25–35 А)',format: '21700', d: 21.3, h: 70.2, weight: 72, cap: 5000, acir: 12, dcir: 19, maxAmp: 25,  maxAmpCold: 18, chargeC: 1.0, cycles: 600,  vNom: 3.65, wrapColor: '#818cf8', label: 'SAM 50S' },
+      samsung50e:  { name: 'Samsung INR21700-50E (5000 мАг, 10 А)',   format: '21700', d: 21.3, h: 70.2, weight: 69, cap: 5000, acir: 19, dcir: 30, maxAmp: 10,  maxAmpCold: 5,  chargeC: 0.5, cycles: 500,  vNom: 3.65, wrapColor: '#60a5fa', label: 'SAM 50E' },
+      samsung40t:  { name: 'Samsung INR21700-40T (4000 мАг, 35 А)',   format: '21700', d: 21.3, h: 70.2, weight: 70, cap: 4000, acir: 11, dcir: 17, maxAmp: 35,  maxAmpCold: 25, chargeC: 1.0, cycles: 500,  vNom: 3.65, wrapColor: '#2563eb', label: 'SAM 40T' },
+      molicelp42a: { name: 'Molicel INR21700-P42A (4200 мАг, 45 А)',  format: '21700', d: 21.3, h: 70.2, weight: 70, cap: 4200, acir: 10, dcir: 16, maxAmp: 35,  maxAmpCold: 25, chargeC: 1.0, cycles: 500,  vNom: 3.65, wrapColor: '#94a3b8', label: 'MOL P42A' },
+      molicelp45b: { name: 'Molicel INR21700-P45B (4500 мАг, 45 А)',  format: '21700', d: 21.3, h: 70.2, weight: 70, cap: 4500, acir: 9,  dcir: 14, maxAmp: 40,  maxAmpCold: 30, chargeC: 1.5, cycles: 600,  vNom: 3.65, wrapColor: '#cbd5e1', label: 'MOL P45B' },
+      lgm50lt:     { name: 'LG INR21700-M50LT (4930 мАг, 14.4 А)',    format: '21700', d: 21.3, h: 70.2, weight: 69, cap: 4930, acir: 19, dcir: 30, maxAmp: 14,  maxAmpCold: 7,  chargeC: 0.5, cycles: 800,  vNom: 3.65, wrapColor: '#a3e635', label: 'LG M50LT' },
+      dmegc40p:    { name: 'DMEGC INR21700-40P (4000 мАг, 30 А)',     format: '21700', d: 21.3, h: 70.2, weight: 69, cap: 4000, acir: 13, dcir: 20, maxAmp: 30,  maxAmpCold: 20, chargeC: 1.0, cycles: 800,  vNom: 3.65, wrapColor: '#c084fc', label: 'DMEGC 40P' },
+      bak45d:      { name: 'BAK INR21700-45D (4500 мАг, 30 А)',       format: '21700', d: 21.3, h: 70.2, weight: 70, cap: 4500, acir: 11, dcir: 18, maxAmp: 30,  maxAmpCold: 20, chargeC: 1.0, cycles: 800,  vNom: 3.65, wrapColor: '#fb923c', label: 'BAK 45D' },
+      // Власна
+      custom:      { name: 'Власна модель (ввести вручну)',           format: '18650', d: 18.3, h: 65.0, weight: 46, cap: 3000, acir: 18, dcir: 28, maxAmp: 15,  maxAmpCold: 10, chargeC: 0.5, cycles: 600,  vNom: 3.65, wrapColor: '#a1a1aa', label: 'CUSTOM' }
+    };
+
+    const GROUP_COLORS = [
+      '#93c5fd', '#c4b5fd', '#f9a8d4', '#86efac', '#fde047',
+      '#fdba74', '#67e8f9', '#a5b4fc', '#fca5a5', '#bef264',
+      '#f0abfc', '#5eead4', '#fcd34d', '#d8b4fe', '#fda4af',
+      '#7dd3fc', '#a7f3d0', '#fed7aa', '#cbd5e1', '#e9d5ff'
+    ];
+
+    const CABLE_TABLE = [
+      { maxA: 10,  awg: '18 AWG', mm2: '0.82 мм²', conn: 'JST / XT30' },
+      { maxA: 18,  awg: '16 AWG', mm2: '1.31 мм²', conn: 'XT60' },
+      { maxA: 28,  awg: '14 AWG', mm2: '2.08 мм²', conn: 'XT60' },
+      { maxA: 45,  awg: '12 AWG', mm2: '3.31 мм²', conn: 'XT60 / XT90' },
+      { maxA: 70,  awg: '10 AWG', mm2: '5.26 мм²', conn: 'XT90' },
+      { maxA: 999, awg: '8 AWG',  mm2: '8.37 мм²', conn: 'XT90 / QS8' }
+    ];
+
+    const BUSBAR_TABLE = [
+      { maxA: 15,  size: '0.15 × 8 мм (нікель)',          note: 'Базові 250–350 Вт, до 15 А на лінію' },
+      { maxA: 25,  size: '0.20 × 8 мм або 2×0.15 мм',     note: 'Стандарт для 350–500 Вт (16–25 А)' },
+      { maxA: 45,  size: '0.10 мм мідь + 0.15 мм нікель', note: 'Сендвіч під 1–1.5 кВт, мінімум нагріву' },
+      { maxA: 75,  size: '0.15 мм мідь + 0.15 мм нікель', note: 'Потужні збірки 2–3 кВт' },
+      { maxA: 999, size: '0.20–0.30 мм мідь + нікель',    note: 'Екстремальні струми >75 А (обовʼязковий провар)' }
+    ];
+
+    function getRecommendedCable(amp) {
+      return CABLE_TABLE.find(r => amp <= r.maxA) || CABLE_TABLE[CABLE_TABLE.length - 1];
+    }
+
+    function getRecommendedBusbar(amp) {
+      return BUSBAR_TABLE.find(r => amp <= r.maxA) || BUSBAR_TABLE[BUSBAR_TABLE.length - 1];
+    }
+
+    function getRecommendedBms(amp) {
+      const target = amp * 1.25;
+      const std = [15, 20, 25, 30, 40, 50, 60, 80, 100, 120, 150, 200];
+      return std.find(v => v >= target) || Math.ceil(target / 10) * 10;
+    }
+
+    // Стандартні налаштування (використовуються при старті та кнопкою «Скинути все»)
+    const DEFAULT_CONFIG = {
+      S: 10,
+      P: 1,
+      cellKey: 'eve25p',
+      formatFilter: 'all',
+      shape: 'block',
+      packing: 'grid', // 'hex' | 'grid_bare' | 'grid'
+      widthCells: 5,
+      layers: 1,
+      viewMode: '3d',
+      colorMode: 'real',
+      includeBmsSpace: true,
+      showNickel: true,
+      copperBusbar: false,
+      stripHoles: true,
+      xrayMode: false,
+      xrayLayerFilter: 'both', // 'both' | 'top' | 'bottom'
+      showLabels: true,
+      cameraView: 'iso',
+      ctrlAmp: 18,
+      customCell: { d: '18.3', h: '65.0', w: '46', cap: '3000', ir: '18', amp: '15' },
+      prices: { cell: '75', bms: '850', work: '1200' }
+    };
+
+    // Глобальний стан конфігуратора
+    const state = {
+      S: DEFAULT_CONFIG.S,
+      P: DEFAULT_CONFIG.P,
+      cellKey: DEFAULT_CONFIG.cellKey,
+      formatFilter: DEFAULT_CONFIG.formatFilter,
+      shape: DEFAULT_CONFIG.shape,
+      packing: DEFAULT_CONFIG.packing,
+      widthCells: DEFAULT_CONFIG.widthCells,
+      layers: DEFAULT_CONFIG.layers,
+      viewMode: DEFAULT_CONFIG.viewMode,
+      colorMode: DEFAULT_CONFIG.colorMode,
+      includeBmsSpace: DEFAULT_CONFIG.includeBmsSpace,
+      showNickel: DEFAULT_CONFIG.showNickel,
+      copperBusbar: DEFAULT_CONFIG.copperBusbar,
+      stripHoles: DEFAULT_CONFIG.stripHoles,
+      xrayMode: DEFAULT_CONFIG.xrayMode,
+      xrayLayerFilter: DEFAULT_CONFIG.xrayLayerFilter,
+      showLabels: DEFAULT_CONFIG.showLabels,
+      cameraView: DEFAULT_CONFIG.cameraView,
+      ctrlAmp: DEFAULT_CONFIG.ctrlAmp,
+      customMask: [],
+      customCols: DEFAULT_CONFIG.widthCells,
+      customRows: 4,
+      customInitialized: false
+    };
+
+    // Стан інтерактивного малювання у конструкторі «Своя форма»
+    let isPointerPainting = false;
+    let paintTargetValue = true;
+    let ignoreNextClick = false;
+    let lastCustomGridSignature = '';
+    const customSlotButtons = [];
+
+    // Активна вкладка модального довідника
+    let currentGuideTab = 'awg';
+
+    // Об'єкти Three.js та кеш базових текстур торців
+    let scene, camera, renderer, controls, packGroup;
+    let lastCameraDist = 260;
+    let sharedPosTex = null;
+    let sharedNegTex = null;
+
+    // Безпечний помічник заокругленого прямокутника для Canvas 2D
+    function roundRectPath(ctx, x, y, w, h, r) {
+      const rw = Math.max(1, w);
+      const rh = Math.max(1, h);
+      const rr = Math.min(Math.max(0, r), rw / 2, rh / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.arcTo(x + rw, y, x + rw, y + rh, rr);
+      ctx.arcTo(x + rw, y + rh, x, y + rh, rr);
+      ctx.arcTo(x, y + rh, x, y, rr);
+      ctx.arcTo(x, y, x + rw, y, rr);
+      ctx.closePath();
+    }
+
+    // Повертає характеристики активного елемента (включаючи кастомний)
+    function getActiveCellSpec() {
+      const base = CELL_DATABASE[state.cellKey] || CELL_DATABASE.eve25p;
+      if (state.cellKey !== 'custom') return base;
+      const d = Math.max(10, parseFloat(document.getElementById('inp-cell-d').value) || 18.3);
+      const h = Math.max(30, parseFloat(document.getElementById('inp-cell-h').value) || 65.0);
+      const weight = Math.max(10, parseFloat(document.getElementById('inp-cell-w').value) || 46);
+      const cap = Math.max(500, parseFloat(document.getElementById('inp-cell-cap').value) || 3000);
+      const acir = Math.max(4, parseFloat(document.getElementById('inp-cell-ir').value) || 18);
+      const maxAmp = Math.max(1, parseFloat(document.getElementById('inp-cell-amp').value) || 15);
+      return {
+        ...base,
+        format: d >= 20 ? '21700' : '18650',
+        d,
+        h,
+        weight,
+        cap,
+        acir,
+        dcir: Math.round(acir * 1.6),
+        maxAmp,
+        maxAmpCold: Math.max(1, Math.round(maxAmp * 0.65))
+      };
+    }
+
+    // Заповнює випадаючий список комірок із групуванням за форматом
+    function populateCellDropdown() {
+      const sel = document.getElementById('sel-cell');
+      const prevVal = state.cellKey;
+      sel.innerHTML = '';
+
+      const addGroup = (label, fmt) => {
+        const keys = Object.keys(CELL_DATABASE).filter(k => k !== 'custom' && CELL_DATABASE[k].format === fmt);
+        if (keys.length === 0) return;
+        const og = document.createElement('optgroup');
+        og.label = label;
+        keys.forEach(k => {
+          const opt = document.createElement('option');
+          opt.value = k;
+          opt.textContent = CELL_DATABASE[k].name;
+          og.appendChild(opt);
+        });
+        sel.appendChild(og);
+      };
+
+      if (state.formatFilter === 'all' || state.formatFilter === '18650') {
+        addGroup('Формат 18650 (10 популярних)', '18650');
+      }
+      if (state.formatFilter === 'all' || state.formatFilter === '21700') {
+        addGroup('Формат 21700 (10 популярних)', '21700');
+      }
+
+      const customOpt = document.createElement('option');
+      customOpt.value = 'custom';
+      customOpt.textContent = CELL_DATABASE.custom.name;
+      sel.appendChild(customOpt);
+
+      // Зберігаємо поточний вибір, якщо він є у списку
+      const exists = Array.from(sel.options).some(o => o.value === prevVal);
+      if (exists) {
+        sel.value = prevVal;
+      } else if (sel.options.length > 0) {
+        sel.value = sel.options[0].value;
+        state.cellKey = sel.value;
+      }
+    }
+
+    // =========================================================================
+    // 2. МАСКА ТА ДОПОМІЖНІ ФУНКЦІЇ ДЛЯ «СВОЯ ФОРМА»
+    // =========================================================================
+    function initCustomMaskFromCurrentPack(targetP) {
+      const useP = Math.max(1, targetP !== undefined ? targetP : state.P);
+      const totalNeeded = state.S * useP;
+      const layers = Math.max(1, state.layers);
+      const perLayerNeeded = Math.ceil(totalNeeded / layers);
+      const cols = Math.max(2, Math.min(14, state.widthCells));
+      const rows = Math.max(2, Math.min(24, Math.ceil(perLayerNeeded / cols) + 1));
+
+      const mask = Array.from({ length: rows }, () => Array(cols).fill(false));
+      let placed = 0;
+      for (let r = 0; r < rows && placed < perLayerNeeded; r++) {
+        for (let c = 0; c < cols && placed < perLayerNeeded; c++) {
+          mask[r][c] = true;
+          placed++;
+        }
+      }
+      state.customCols = cols;
+      state.customRows = rows;
+      state.customMask = mask;
+      state.customInitialized = true;
+      lastCustomGridSignature = '';
+    }
+
+    function ensureCustomMaskInitialized() {
+      if (!state.customInitialized || !state.customMask || state.customMask.length === 0 || !state.customMask[0]?.length) {
+        initCustomMaskFromCurrentPack();
+      }
+    }
+
+    function resizeCustomMask(newCols, newRows) {
+      ensureCustomMaskInitialized();
+      const cols = Math.max(2, Math.min(14, newCols));
+      const rows = Math.max(2, Math.min(24, newRows));
+      if (cols === state.customCols && rows === state.customRows) return;
+      const next = Array.from({ length: rows }, (_, r) =>
+        Array.from({ length: cols }, (_, c) => Boolean(state.customMask[r]?.[c]))
+      );
+      state.customCols = cols;
+      state.customRows = rows;
+      state.customMask = next;
+      lastCustomGridSignature = '';
+    }
+
+    function getCustomMaskStats() {
+      ensureCustomMaskInitialized();
+      let activePerLayer = 0;
+      for (let r = 0; r < state.customRows; r++) {
+        for (let c = 0; c < state.customCols; c++) {
+          if (state.customMask[r][c]) activePerLayer++;
+        }
+      }
+      const layers = Math.max(1, state.layers);
+      const totalPlaced = activePerLayer * layers;
+      const effP = Math.floor(totalPlaced / state.S);
+      const usedCells = effP * state.S;
+      const remainder = totalPlaced - usedCells;
+      const missingToNextP = ((effP + 1) * state.S) - totalPlaced;
+      return { layers, activePerLayer, totalPlaced, effP, usedCells, remainder, missingToNextP };
+    }
+
+    function fillCustomToTotalCount(targetTotal) {
+      ensureCustomMaskInitialized();
+      const layers = Math.max(1, state.layers);
+      const targetPerLayer = Math.ceil(targetTotal / layers);
+      const neededRows = Math.ceil(targetPerLayer / state.customCols);
+      if (neededRows > state.customRows) {
+        resizeCustomMask(state.customCols, Math.min(24, neededRows));
+      }
+      let cur = getCustomMaskStats().activePerLayer;
+      for (let r = 0; r < state.customRows && cur < targetPerLayer; r++) {
+        for (let c = 0; c < state.customCols && cur < targetPerLayer; c++) {
+          if (!state.customMask[r][c]) {
+            state.customMask[r][c] = true;
+            cur++;
+          }
+        }
+      }
+    }
+
+    function trimCustomCellsByCount(count) {
+      ensureCustomMaskInitialized();
+      const layers = Math.max(1, state.layers);
+      let toRemove = Math.floor(count / layers);
+      for (let r = state.customRows - 1; r >= 0 && toRemove > 0; r--) {
+        for (let c = state.customCols - 1; c >= 0 && toRemove > 0; c--) {
+          if (state.customMask[r][c]) {
+            state.customMask[r][c] = false;
+            toRemove--;
+          }
+        }
+      }
+    }
+
+    // =========================================================================
+    // 3. ГЕОМЕТРІЯ ТА ЕЛЕКТРИЧНА ТОПОЛОГІЯ ЗБІРКИ
+    // =========================================================================
+    // Знаходить розриви всередині однієї електричної пластини (MST між компонентами зв'язності)
+    function findNodeBridgeLinks(nodeCells, isHex, pitchX, pitchZ) {
+      if (!nodeCells || nodeCells.length <= 1) return [];
+      const n = nodeCells.length;
+      const hexDist = pitchX * 1.18;
+      const isDirect = (a, b) => isHex
+        ? Math.hypot(a.x - b.x, a.z - b.z) <= hexDist
+        : (Math.abs(a.row - b.row) + Math.abs(a.col - b.col) === 1);
+
+      const compId = new Array(n).fill(-1);
+      let numComps = 0;
+      for (let i = 0; i < n; i++) {
+        if (compId[i] !== -1) continue;
+        const queue = [i];
+        compId[i] = numComps;
+        while (queue.length > 0) {
+          const cur = queue.shift();
+          for (let j = 0; j < n; j++) {
+            if (compId[j] === -1 && isDirect(nodeCells[cur], nodeCells[j])) {
+              compId[j] = numComps;
+              queue.push(j);
+            }
+          }
+        }
+        numComps++;
+      }
+
+      if (numComps <= 1) return [];
+
+      // З'єднуємо окремі «острови» найкоротшими мостами, надаючи пріоритет діагоналям
+      const connected = new Set([0]);
+      const links = [];
+      while (connected.size < numComps) {
+        let bestA = null, bestB = null, bestComp = -1, bestCost = Infinity;
+        for (let i = 0; i < n; i++) {
+          if (!connected.has(compId[i])) continue;
+          for (let j = 0; j < n; j++) {
+            if (connected.has(compId[j])) continue;
+            const a = nodeCells[i], b = nodeCells[j];
+            const isDiag = !isHex && Math.abs(a.row - b.row) === 1 && Math.abs(a.col - b.col) === 1;
+            const d = Math.hypot(a.x - b.x, a.z - b.z);
+            const cost = (isDiag ? 0 : 10000) + d;
+            if (cost < bestCost) {
+              bestCost = cost;
+              bestA = a;
+              bestB = b;
+              bestComp = compId[j];
+            }
+          }
+        }
+        if (bestComp === -1) break;
+        const isDiag = !isHex && Math.abs(bestA.row - bestB.row) === 1 && Math.abs(bestA.col - bestB.col) === 1;
+        links.push({ a: bestA, b: bestB, kind: isDiag ? 'diagonal' : 'jumper' });
+        connected.add(bestComp);
+      }
+      return links;
+    }
+
+    // Підбирає оптимальний порядок обходу комірок шару з мінімумом діагоналей і розривів
+    function buildOptimalLayerOrder(coords, isHex, pitchX, pitchZ, preferReverse) {
+      if (!coords || coords.length <= 1) return coords ? [...coords] : [];
+
+      const posCache = new Map();
+      const getPos = (p) => {
+        const k = `${p.row}_${p.col}`;
+        if (!posCache.has(k)) {
+          const offX = (isHex && p.row % 2 === 1) ? pitchX * 0.5 : 0;
+          posCache.set(k, { x: p.col * pitchX + offX, z: p.row * pitchZ });
+        }
+        return posCache.get(k);
+      };
+      const dist = (a, b) => {
+        const pa = getPos(a), pb = getPos(b);
+        return Math.hypot(pa.x - pb.x, pa.z - pb.z);
+      };
+      const isDirect = (a, b) => isHex
+        ? dist(a, b) <= pitchX * 1.18
+        : (Math.abs(a.row - b.row) + Math.abs(a.col - b.col) === 1);
+      const isDiag = (a, b) => !isHex && Math.abs(a.row - b.row) === 1 && Math.abs(a.col - b.col) === 1;
+
+      const scoreOrder = (order) => {
+        let jumps = 0, diags = 0, totalDist = 0;
+        for (let i = 1; i < order.length; i++) {
+          const a = order[i - 1], b = order[i];
+          totalDist += dist(a, b);
+          if (isDirect(a, b)) continue;
+          if (isDiag(a, b)) diags++;
+          else jumps++;
+        }
+        return jumps * 1000000 + diags * 10000 + totalDist;
+      };
+
+      const buildLineSnake = (byCol, reverseLines, startHigh, adaptive) => {
+        const groups = new Map();
+        coords.forEach(pt => {
+          const gKey = byCol ? pt.col : pt.row;
+          if (!groups.has(gKey)) groups.set(gKey, []);
+          groups.get(gKey).push(pt);
+        });
+        const keys = Array.from(groups.keys()).sort((a, b) => reverseLines ? b - a : a - b);
+        const result = [];
+        keys.forEach((kVal, idx) => {
+          const asc = groups.get(kVal).slice().sort((a, b) => byCol ? a.row - b.row : a.col - b.col);
+          let pickDesc;
+          if (adaptive && result.length > 0) {
+            const prev = result[result.length - 1];
+            pickDesc = dist(prev, asc[asc.length - 1]) < dist(prev, asc[0]);
+          } else {
+            pickDesc = startHigh ? (idx % 2 === 0) : (idx % 2 === 1);
+          }
+          if (pickDesc) asc.reverse();
+          result.push(...asc);
+        });
+        return result;
+      };
+
+      const revFlags = preferReverse ? [true, false] : [false, true];
+      const candidates = [];
+      // Рядкові змійки й адаптивні змійки (для прямокутних блоків першою йде класична L→R)
+      revFlags.forEach(rev => {
+        [false, true].forEach(sh => candidates.push(buildLineSnake(false, rev, sh, false)));
+        [false, true].forEach(sh => candidates.push(buildLineSnake(false, rev, sh, true)));
+      });
+      // Стовпчикові змійки для вертикальних та L-подібних форм
+      revFlags.forEach(rev => {
+        [false, true].forEach(sh => candidates.push(buildLineSnake(true, rev, sh, false)));
+        [false, true].forEach(sh => candidates.push(buildLineSnake(true, rev, sh, true)));
+      });
+
+      // Евристика Warnsdorff для складних фігур у «Своїй формі»
+      if (coords.length <= 100) {
+        const directDeg = (pt, pool) => pool.reduce((acc, o) => acc + (o !== pt && isDirect(pt, o) ? 1 : 0), 0);
+        const starts = coords.slice()
+          .map(pt => ({ pt, deg: directDeg(pt, coords) }))
+          .sort((a, b) => (a.deg - b.deg) || (preferReverse ? b.pt.row - a.pt.row : a.pt.row - b.pt.row) || (a.pt.col - b.pt.col))
+          .slice(0, 8)
+          .map(x => x.pt);
+
+        starts.forEach(startPt => {
+          const remaining = new Set(coords);
+          const path = [startPt];
+          remaining.delete(startPt);
+          let cur = startPt;
+
+          while (remaining.size > 0) {
+            const remArr = Array.from(remaining);
+            const directs = remArr.filter(o => isDirect(cur, o));
+            let next = null;
+            if (directs.length > 0) {
+              directs.sort((a, b) => (directDeg(a, remArr) - directDeg(b, remArr)) || (dist(cur, a) - dist(cur, b)));
+              next = directs[0];
+            } else {
+              const diags = remArr.filter(o => isDiag(cur, o));
+              if (diags.length > 0) {
+                diags.sort((a, b) => (directDeg(a, remArr) - directDeg(b, remArr)) || (dist(cur, a) - dist(cur, b)));
+                next = diags[0];
+              } else {
+                remArr.sort((a, b) => (dist(cur, a) - dist(cur, b)) || (directDeg(a, remArr) - directDeg(b, remArr)));
+                next = remArr[0];
+              }
+            }
+            path.push(next);
+            remaining.delete(next);
+            cur = next;
+          }
+          candidates.push(path);
+        });
+      }
+
+      let best = candidates[0];
+      let bestScore = scoreOrder(best);
+      for (let i = 1; i < candidates.length; i++) {
+        const sc = scoreOrder(candidates[i]);
+        if (sc < bestScore - 1e-6) {
+          bestScore = sc;
+          best = candidates[i];
+        }
+      }
+      return best;
+    }
+
+    function computePackLayout() {
+      const spec = getActiveCellSpec();
+      const is21700 = spec.d >= 20;
+      const isHex = state.packing === 'hex';
+      const hasHolders = state.packing === 'grid';
+
+      const pitchX = hasHolders
+        ? (is21700 ? Math.max(spec.d + 2.1, 23.4) : Math.max(spec.d + 1.9, 20.2))
+        : spec.d + 0.35;
+      const pitchZ = isHex ? pitchX * 0.8660254 : pitchX;
+      const holderOverhang = hasHolders ? 1.0 : 0;
+      const layerSpacingY = spec.h + (hasHolders ? 3.5 : 2.5);
+
+      const layers = Math.max(1, state.layers);
+      let orderedRaw = [];
+      let effP = Math.max(1, state.P);
+      let usedCells = 0;
+      let spareCount = 0;
+      let totalPlaced = 0;
+
+      if (state.shape === 'custom') {
+        ensureCustomMaskInitialized();
+        const baseCoords = [];
+        for (let r = 0; r < state.customRows; r++) {
+          for (let c = 0; c < state.customCols; c++) {
+            if (state.customMask[r][c]) baseCoords.push({ row: r, col: c });
+          }
+        }
+        totalPlaced = baseCoords.length * layers;
+        effP = Math.floor(totalPlaced / state.S);
+        usedCells = effP * state.S;
+        spareCount = totalPlaced - usedCells;
+
+        for (let l = 0; l < layers; l++) {
+          const layerOrdered = buildOptimalLayerOrder(baseCoords, isHex, pitchX, pitchZ, l % 2 === 1);
+          layerOrdered.forEach(pt => orderedRaw.push({ row: pt.row, col: pt.col, layer: l }));
+        }
+      } else {
+        const totalTarget = state.S * state.P;
+        totalPlaced = totalTarget;
+        usedCells = totalTarget;
+        const perLayer = Math.ceil(totalTarget / layers);
+
+        const generateLayerCoords = (count) => {
+          const pts = [];
+          if (state.shape === 'block') {
+            const cols = Math.max(1, state.widthCells);
+            for (let i = 0; i < count; i++) {
+              pts.push({ row: Math.floor(i / cols), col: i % cols });
+            }
+          } else if (state.shape === 'long') {
+            const cols = Math.max(1, Math.min(2, state.widthCells, state.P));
+            for (let i = 0; i < count; i++) {
+              pts.push({ row: Math.floor(i / cols), col: i % cols });
+            }
+          } else if (state.shape === 'stepped') {
+            const maxW = Math.max(2, state.widthCells);
+            let placed = 0;
+            let r = 0;
+            while (placed < count) {
+              const rowCap = Math.min(maxW, count - placed);
+              const shift = Math.floor(r / 2);
+              for (let c = 0; c < rowCap; c++) {
+                pts.push({ row: r, col: c + shift });
+              }
+              placed += rowCap;
+              r++;
+            }
+          } else if (state.shape === 'triangle') {
+            let placed = 0;
+            let r = 0;
+            while (placed < count) {
+              const rowLen = Math.min(count - placed, r + 1);
+              for (let c = 0; c < rowLen; c++) {
+                pts.push({ row: r, col: c });
+              }
+              placed += rowLen;
+              r++;
+            }
+          }
+          return pts;
+        };
+
+        let remaining = totalTarget;
+        for (let l = 0; l < layers; l++) {
+          const countThisLayer = Math.min(perLayer, remaining);
+          if (countThisLayer <= 0) break;
+          const layerCoords = generateLayerCoords(countThisLayer);
+          const layerOrdered = buildOptimalLayerOrder(layerCoords, isHex, pitchX, pitchZ, l % 2 === 1);
+          layerOrdered.forEach(pt => orderedRaw.push({ row: pt.row, col: pt.col, layer: l }));
+          remaining -= countThisLayer;
+        }
+      }
+
+      if (orderedRaw.length === 0) {
+        return {
+          slots: [], groupsMap: [], intraEdges: [], topBridgeEdges: [],
+          bottomBridgeEdges: [], foldOverEdges: [], topNodes: [], bottomNodes: [],
+          dimW: 0, dimH: 0, dimL: 0, pitchX, pitchZ, holderOverhang,
+          spec, effP: 0, usedCells: 0, spareCount: 0, totalPlaced: 0,
+          diagBridgeCount: 0, jumperBridgeCount: 0
+        };
+      }
+
+      // Розрахунок фізичних координат X, Y, Z із центруванням відносно (0, 0, 0)
+      const rawSlots = orderedRaw.map((item, idx) => {
+        const offX = (isHex && item.row % 2 === 1) ? pitchX * 0.5 : 0;
+        const x = item.col * pitchX + offX;
+        const z = item.row * pitchZ;
+        const y = item.layer * layerSpacingY;
+        const isSpare = idx >= usedCells;
+        const group = isSpare ? -1 : Math.floor(idx / effP);
+        // Парні індекси груп (S1, S3, S5...) мають мінус вгорі (-1), непарні (S2, S4...) — плюс вгорі (+1)
+        const polarityUp = isSpare ? 1 : (group % 2 === 0 ? -1 : 1);
+        return { row: item.row, col: item.col, layer: item.layer, x, y, z, group, polarityUp, isSpare };
+      });
+
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      rawSlots.forEach(s => {
+        minX = Math.min(minX, s.x); maxX = Math.max(maxX, s.x);
+        minY = Math.min(minY, s.y); maxY = Math.max(maxY, s.y);
+        minZ = Math.min(minZ, s.z); maxZ = Math.max(maxZ, s.z);
+      });
+      const cx = (minX + maxX) / 2;
+      const cy = (minY + maxY) / 2;
+      const cz = (minZ + maxZ) / 2;
+      const slots = rawSlots.map(s => ({ ...s, x: s.x - cx, y: s.y - cy, z: s.z - cz }));
+
+      // Формуємо групи S0..S(S-1)
+      const groupsMap = Array.from({ length: state.S }, () => []);
+      slots.forEach(s => {
+        if (!s.isSpare && s.group >= 0 && s.group < state.S) {
+          groupsMap[s.group].push(s);
+        }
+      });
+
+      // Формуємо неперекриваючі електричні пластини верхнього та нижнього торців
+      const topNodes = [];
+      const bottomNodes = [];
+      const foldOverEdges = [];
+      const intraEdges = [];
+      const topBridgeEdges = [];
+      const bottomBridgeEdges = [];
+
+      const findClosestCrossLayerPair = (cellsA, cellsB) => {
+        let best = null;
+        let bestDist = Infinity;
+        for (const a of cellsA) {
+          for (const b of cellsB) {
+            if (a.layer === b.layer) continue;
+            const d = Math.hypot(a.x - b.x, a.z - b.z) + Math.abs(a.layer - b.layer) * 0.5;
+            if (d < bestDist) {
+              bestDist = d;
+              best = { a, b };
+            }
+          }
+        }
+        return best;
+      };
+
+      if (effP > 0 && usedCells > 0) {
+        // B0 (−) завжди окремо на верхньому торці першої групи S1 (polarityUp = -1)
+        topNodes.push({ label: 'B0 (−)', role: 'neg', cells: [...groupsMap[0]] });
+
+        // Послідовні перемички B1..B(S-1): непарні — знизу, парні — зверху
+        for (let k = 1; k < state.S; k++) {
+          const isTopBridge = (k % 2 === 0);
+          const mergedCells = [...groupsMap[k - 1], ...groupsMap[k]];
+          const node = { label: `B${k}`, role: 'bal', cells: mergedCells };
+          if (isTopBridge) topNodes.push(node);
+          else bottomNodes.push(node);
+
+          // Міжповерховий вертикальний перехід, якщо сусідні групи або одна пластина лежить на різних поверхах
+          const layerSet = new Set(mergedCells.map(c => c.layer));
+          if (layerSet.size > 1) {
+            const pair = findClosestCrossLayerPair(groupsMap[k - 1], groupsMap[k]);
+            if (pair) {
+              foldOverEdges.push({ a: pair.a, b: pair.b, isTopBridge });
+            } else {
+              // Пошук переходу всередині однієї групи, якщо вона сама переходить на інший поверх
+              const sortedLayers = Array.from(layerSet).sort((a, b) => a - b);
+              for (let li = 0; li < sortedLayers.length - 1; li++) {
+                const cellsL1 = mergedCells.filter(c => c.layer === sortedLayers[li]);
+                const cellsL2 = mergedCells.filter(c => c.layer === sortedLayers[li + 1]);
+                const p2 = findClosestCrossLayerPair(cellsL1, cellsL2);
+                if (p2) foldOverEdges.push({ a: p2.a, b: p2.b, isTopBridge });
+              }
+            }
+          }
+        }
+
+        // Кінцевий вивід B_N (+): при парному S — на верхній площині, при непарному — на нижній
+        const lastIdx = state.S - 1;
+        const posNode = { label: `B${state.S} (+)`, role: 'pos', cells: [...groupsMap[lastIdx]] };
+        if (state.S % 2 === 0) topNodes.push(posNode);
+        else bottomNodes.push(posNode);
+
+        // Перевіряємо міжповерхові переходи всередині окремих крайніх вузлів (B0 та B_N)
+        [groupsMap[0], groupsMap[lastIdx]].forEach((grp, idx) => {
+          const isTop = idx === 0 ? true : (state.S % 2 === 0);
+          const lSet = Array.from(new Set(grp.map(c => c.layer))).sort((a, b) => a - b);
+          for (let li = 0; li < lSet.length - 1; li++) {
+            const c1 = grp.filter(c => c.layer === lSet[li]);
+            const c2 = grp.filter(c => c.layer === lSet[li + 1]);
+            const pair = findClosestCrossLayerPair(c1, c2);
+            if (pair) foldOverEdges.push({ a: pair.a, b: pair.b, isTopBridge: isTop });
+          }
+        });
+      }
+
+      // Підрахунок нестандартних перемичок (діагональних шин та ізольованих проводів)
+      let diagBridgeCount = 0;
+      let jumperBridgeCount = 0;
+      const countNodeLinks = (nodes) => {
+        nodes.forEach(node => {
+          const byLayer = new Map();
+          node.cells.forEach(c => {
+            if (!byLayer.has(c.layer)) byLayer.set(c.layer, []);
+            byLayer.get(c.layer).push(c);
+          });
+          byLayer.forEach(lCells => {
+            findNodeBridgeLinks(lCells, isHex, pitchX, pitchZ).forEach(lk => {
+              if (lk.kind === 'diagonal') diagBridgeCount++;
+              else jumperBridgeCount++;
+            });
+          });
+        });
+      };
+      countNodeLinks(topNodes);
+      countNodeLinks(bottomNodes);
+
+      // Точні габаритні розміри (Ш × В × Д у мм)
+      const insulH = state.includeBmsSpace ? 3 : 0;
+      const bmsL = state.includeBmsSpace ? 22 : 0;
+      const dimW = Math.round((maxX - minX) + spec.d + holderOverhang * 2 + (state.includeBmsSpace ? 2 : 0));
+      const dimH = Math.round((maxY - minY) + spec.h + insulH);
+      const dimL = Math.round((maxZ - minZ) + spec.d + holderOverhang * 2 + bmsL);
+
+      return {
+        slots, groupsMap, intraEdges, topBridgeEdges, bottomBridgeEdges,
+        foldOverEdges, topNodes, bottomNodes,
+        dimW, dimH, dimL, pitchX, pitchZ, holderOverhang,
+        spec, effP, usedCells, spareCount, totalPlaced,
+        diagBridgeCount, jumperBridgeCount
+      };
+    }
+
+    // =========================================================================
+    // 4. THREE.JS СЦЕНА, ПРОЦЕДУРНІ ТЕКСТУРИ ТА ШИНИ З ОТВОРАМИ
+    // =========================================================================
+    function clearGroup(group) {
+      if (!group) return;
+      while (group.children.length > 0) {
+        const obj = group.children[0];
+        if (obj.children && obj.children.length > 0) {
+          clearGroup(obj);
+        }
+        if (obj.geometry && typeof obj.geometry.dispose === 'function') {
+          obj.geometry.dispose();
+        }
+        if (obj.material) {
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          mats.forEach(m => {
+            if (m.map && (!m.map.userData || !m.map.userData.shared)) {
+              m.map.dispose();
+            }
+            if (typeof m.dispose === 'function') m.dispose();
+          });
+        }
+        group.remove(obj);
+      }
+    }
+
+    function createPositiveCapTexture() {
+      if (sharedPosTex) return sharedPosTex;
+      const size = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const cx = size / 2;
+
+      // Зовнішній металевий обідок
+      ctx.fillStyle = '#d1d5db';
+      ctx.fillRect(0, 0, size, size);
+
+      // Біле ізоляційне кільце
+      ctx.beginPath();
+      ctx.arc(cx, cx, 118, 0, Math.PI * 2);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fill();
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#ef4444';
+      ctx.stroke();
+
+      // Темна прорізь навколо плюсового контакту
+      ctx.beginPath();
+      ctx.arc(cx, cx, 78, 0, Math.PI * 2);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fill();
+
+      // Опуклий плюсовий контакт
+      const grad = ctx.createRadialGradient(cx - 12, cx - 12, 8, cx, cx, 64);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.7, '#d1d5db');
+      grad.addColorStop(1, '#9ca3af');
+      ctx.beginPath();
+      ctx.arc(cx, cx, 62, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Символ "+"
+      ctx.fillStyle = '#dc2626';
+      ctx.font = '900 72px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('+', cx, cx + 4);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.userData = { shared: true };
+      sharedPosTex = tex;
+      return tex;
+    }
+
+    function createNegativeCapTexture() {
+      if (sharedNegTex) return sharedNegTex;
+      const size = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const cx = size / 2;
+
+      // Темний воронований метал (легко відрізнити від плюса)
+      const grad = ctx.createRadialGradient(cx, cx, 10, cx, cx, 128);
+      grad.addColorStop(0, '#374151');
+      grad.addColorStop(0.72, '#1f2937');
+      grad.addColorStop(1, '#111827');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+
+      // Концентричне шліфування
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 2;
+      [42, 70, 96, 114].forEach(r => {
+        ctx.beginPath();
+        ctx.arc(cx, cx, r, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      // Символ "−"
+      ctx.fillStyle = '#e5e7eb';
+      ctx.font = '900 96px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('−', cx, cx + 4);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.userData = { shared: true };
+      sharedNegTex = tex;
+      return tex;
+    }
+
+    function createLabelTexture(colorHex, label) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = colorHex;
+      ctx.fillRect(0, 0, 256, 256);
+
+      // Легка об'ємна фактура термоусадки
+      const shade = ctx.createLinearGradient(0, 0, 256, 0);
+      shade.addColorStop(0, 'rgba(0,0,0,0.09)');
+      shade.addColorStop(0.28, 'rgba(255,255,255,0.12)');
+      shade.addColorStop(0.55, 'rgba(255,255,255,0)');
+      shade.addColorStop(1, 'rgba(0,0,0,0.11)');
+      ctx.fillStyle = shade;
+      ctx.fillRect(0, 0, 256, 256);
+
+      // Вертикальне маркування банки
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.font = '800 22px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      [64, 192].forEach(xPos => {
+        ctx.save();
+        ctx.translate(xPos, 128);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillText(label, 0, 0);
+        ctx.restore();
+      });
+      ctx.restore();
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function createTextSprite(text, bg, fg, borderColor) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 80;
+      const ctx = canvas.getContext('2d');
+
+      roundRectPath(ctx, 14, 10, 228, 60, 30);
+      ctx.fillStyle = bg;
+      ctx.fill();
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = borderColor || '#ffffff';
+      ctx.stroke();
+
+      ctx.fillStyle = fg;
+      ctx.font = '900 34px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 128, 42);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.needsUpdate = true;
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+      const sp = new THREE.Sprite(mat);
+      const scaleW = Math.max(18, Math.min(28, text.length * 3.8 + 8));
+      sp.scale.set(scaleW, scaleW * (80 / 256), 1);
+      sp.renderOrder = 30;
+      return sp;
+    }
+
+    function init3D() {
+      const container = document.getElementById('viewport-3d');
+      if (!container) return;
+      try {
+        scene = new THREE.Scene();
+        const w = Math.max(200, container.clientWidth);
+        const h = Math.max(200, container.clientHeight);
+        camera = new THREE.PerspectiveCamera(40, w / h, 1, 5000);
+        camera.position.set(180, 150, 220);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h);
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 0.94;
+        container.innerHTML = '';
+        container.appendChild(renderer.domElement);
+
+        // Збалансоване студійне світло, щоб метал нікелю й міді не темнів
+        const hemi = new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.95);
+        scene.add(hemi);
+        const keyLight = new THREE.DirectionalLight(0xffffff, 0.85);
+        keyLight.position.set(180, 280, 200);
+        scene.add(keyLight);
+        const fillLight = new THREE.DirectionalLight(0xe2e8f0, 0.55);
+        fillLight.position.set(-200, -140, -160);
+        scene.add(fillLight);
+        const rimLight = new THREE.DirectionalLight(0xffffff, 0.4);
+        rimLight.position.set(0, -240, 180);
+        scene.add(rimLight);
+
+        packGroup = new THREE.Group();
+        scene.add(packGroup);
+
+        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.08;
+        controls.minDistance = 40;
+        controls.maxDistance = 2600;
+
+        const animate = () => {
+          requestAnimationFrame(animate);
+          if (controls) controls.update();
+          if (renderer && scene && camera) renderer.render(scene, camera);
+        };
+        animate();
+      } catch (err) {
+        container.innerHTML = `<div class="h-full flex items-center justify-center p-6 text-center text-xs text-gray-600">Не вдалося ініціалізувати 3D-перегляд (WebGL). Перемкніться на вкладку «Схема груп».</div>`;
+      }
+    }
+
+    // Малює суцільну або перфоровану квадратно-сітчасту пластину для одного електричного вузла (на шарі)
+    function drawNodePlateOnCanvas(ctx, nodeCells, mapX, mapY, scale, spec, layout, style, isHex) {
+      const tileS = spec.d * (isHex ? 0.68 : 0.72);
+      const half = (tileS * scale) / 2;
+      const cornerR = half * (isHex ? 0.42 : 0.24);
+      const padBorder = Math.max(1.2, (state.stripHoles ? 0.58 : 0.9) * scale);
+      const pitchX = layout.pitchX;
+      const pitchZ = layout.pitchZ;
+      const byRC = new Map(nodeCells.map(c => [`${c.row}_${c.col}`, c]));
+      const diagLinks = findNodeBridgeLinks(nodeCells, isHex, pitchX, pitchZ).filter(l => l.kind === 'diagonal');
+
+      const drawSilhouettePass = (expand, color) => {
+        ctx.fillStyle = color;
+        const h = half + expand;
+
+        nodeCells.forEach(c => {
+          const cx = mapX(c.x);
+          const cy = mapY(c.z);
+          roundRectPath(ctx, cx - h, cy - h, h * 2, h * 2, cornerR + expand * 0.45);
+          ctx.fill();
+
+          if (!isHex) {
+            const cR = byRC.get(`${c.row}_${c.col + 1}`);
+            const cD = byRC.get(`${c.row + 1}_${c.col}`);
+            const cRD = byRC.get(`${c.row + 1}_${c.col + 1}`);
+            if (cR) {
+              const x1 = Math.min(cx, mapX(cR.x));
+              const x2 = Math.max(cx, mapX(cR.x));
+              ctx.fillRect(x1, cy - h, x2 - x1, h * 2);
+            }
+            if (cD) {
+              const y1 = Math.min(cy, mapY(cD.z));
+              const y2 = Math.max(cy, mapY(cD.z));
+              ctx.fillRect(cx - h, y1, h * 2, y2 - y1);
+            }
+            // Заповнюємо центр блоку 2×2, щоб вікно вирізалося акуратно в суцільному металі
+            if (cR && cD && cRD) {
+              const x1 = Math.min(cx, mapX(cR.x));
+              const x2 = Math.max(cx, mapX(cR.x));
+              const y1 = Math.min(cy, mapY(cD.z));
+              const y2 = Math.max(cy, mapY(cD.z));
+              ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
+            }
+          }
+        });
+
+        if (isHex) {
+          const hexDist = pitchX * 1.18;
+          ctx.strokeStyle = color;
+          ctx.lineCap = 'round';
+          ctx.lineWidth = (tileS * 0.72 * scale) + expand * 2;
+          for (let i = 0; i < nodeCells.length; i++) {
+            for (let j = i + 1; j < nodeCells.length; j++) {
+              if (Math.hypot(nodeCells[i].x - nodeCells[j].x, nodeCells[i].z - nodeCells[j].z) <= hexDist) {
+                ctx.beginPath();
+                ctx.moveTo(mapX(nodeCells[i].x), mapY(nodeCells[i].z));
+                ctx.lineTo(mapX(nodeCells[j].x), mapY(nodeCells[j].z));
+                ctx.stroke();
+              }
+            }
+          }
+        }
+
+        // Діагональні плоскі перемички для суміжних по діагоналі банок (без розриву пластини)
+        if (!isHex && diagLinks.length > 0) {
+          ctx.strokeStyle = color;
+          ctx.lineCap = 'round';
+          ctx.lineWidth = (tileS * 0.32 * scale) + expand * 2;
+          diagLinks.forEach(({ a, b }) => {
+            ctx.beginPath();
+            ctx.moveTo(mapX(a.x), mapY(a.z));
+            ctx.lineTo(mapX(b.x), mapY(b.z));
+            ctx.stroke();
+          });
+        }
+      };
+
+      drawSilhouettePass(padBorder, style.border);
+      drawSilhouettePass(0, style.fill);
+
+      // Прорізи й вікна в шинах (як у заводських паралельних нікелевих стрічках)
+      if (state.stripHoles) {
+        const fillRoundHole = (cx, cy, w, h, r) => {
+          const rw = Math.max(1, w), rh = Math.max(1, h);
+          roundRectPath(ctx, cx - rw / 2, cy - rh / 2, rw, rh, Math.min(r, rw / 2, rh / 2));
+          ctx.fill();
+        };
+
+        const fillCircleHole = (cx, cy, r) => {
+          ctx.beginPath();
+          ctx.arc(cx, cy, Math.max(1, r), 0, Math.PI * 2);
+          ctx.fill();
+        };
+
+        const drawAllCutouts = (expand) => {
+          if (!isHex) {
+            nodeCells.forEach(c => {
+              const cR = byRC.get(`${c.row}_${c.col + 1}`);
+              const cD = byRC.get(`${c.row + 1}_${c.col}`);
+              const cRD = byRC.get(`${c.row + 1}_${c.col + 1}`);
+
+              // 1. Велике заокруглене квадратне вікно в центрі кожного блоку 2×2
+              if (cR && cD && cRD) {
+                const mx = (mapX(c.x) + mapX(cRD.x)) / 2;
+                const my = (mapY(c.z) + mapY(cRD.z)) / 2;
+                const winW = Math.max(3, pitchX * 0.42 * scale) + expand * 2;
+                const winH = Math.max(3, pitchZ * 0.42 * scale) + expand * 2;
+                fillRoundHole(mx, my, winW, winH, Math.min(winW, winH) * 0.24);
+              }
+
+              // 2. Видовжені вікна на перемичках між сусідніми паралельними банками
+              if (cR) {
+                const mx = (mapX(c.x) + mapX(cR.x)) / 2;
+                const my = mapY(c.z);
+                const slotW = Math.max(1.2 * scale, (pitchX - tileS) * 0.34 * scale) + expand * 2;
+                const slotH = Math.max(2.0 * scale, tileS * 0.42 * scale) + expand * 2;
+                fillRoundHole(mx, my, slotW, slotH, Math.min(slotW, slotH) * 0.45);
+              }
+              if (cD) {
+                const mx = mapX(c.x);
+                const my = (mapY(c.z) + mapY(cD.z)) / 2;
+                const slotW = Math.max(2.0 * scale, tileS * 0.42 * scale) + expand * 2;
+                const slotH = Math.max(1.2 * scale, (pitchZ - tileS) * 0.34 * scale) + expand * 2;
+                fillRoundHole(mx, my, slotW, slotH, Math.min(slotW, slotH) * 0.45);
+              }
+            });
+          } else {
+            const hexDist = pitchX * 1.18;
+            const edgesInTri = new Set();
+
+            // 1. Круглі вікна в центрі кожного трикутника сотової укладки
+            for (let i = 0; i < nodeCells.length; i++) {
+              for (let j = i + 1; j < nodeCells.length; j++) {
+                if (Math.hypot(nodeCells[i].x - nodeCells[j].x, nodeCells[i].z - nodeCells[j].z) > hexDist) continue;
+                for (let k = j + 1; k < nodeCells.length; k++) {
+                  if (Math.hypot(nodeCells[i].x - nodeCells[k].x, nodeCells[i].z - nodeCells[k].z) <= hexDist &&
+                      Math.hypot(nodeCells[j].x - nodeCells[k].x, nodeCells[j].z - nodeCells[k].z) <= hexDist) {
+                    const cx = (mapX(nodeCells[i].x) + mapX(nodeCells[j].x) + mapX(nodeCells[k].x)) / 3;
+                    const cy = (mapY(nodeCells[i].z) + mapY(nodeCells[j].z) + mapY(nodeCells[k].z)) / 3;
+                    fillCircleHole(cx, cy, Math.max(1.6 * scale, Math.min(pitchX, pitchZ) * 0.16 * scale) + expand);
+                    edgesInTri.add(`${i}_${j}`);
+                    edgesInTri.add(`${i}_${k}`);
+                    edgesInTri.add(`${j}_${k}`);
+                  }
+                }
+              }
+            }
+
+            // 2. Акуратні прорізи на вільних перемичках, що не входять у трикутники
+            for (let i = 0; i < nodeCells.length; i++) {
+              for (let j = i + 1; j < nodeCells.length; j++) {
+                if (edgesInTri.has(`${i}_${j}`)) continue;
+                if (Math.hypot(nodeCells[i].x - nodeCells[j].x, nodeCells[i].z - nodeCells[j].z) <= hexDist) {
+                  const x1 = mapX(nodeCells[i].x), y1 = mapY(nodeCells[i].z);
+                  const x2 = mapX(nodeCells[j].x), y2 = mapY(nodeCells[j].z);
+                  const slotW = Math.max(1.1 * scale, (pitchX - tileS) * 0.30 * scale) + expand * 2;
+                  const slotH = Math.max(1.8 * scale, tileS * 0.36 * scale) + expand * 2;
+                  ctx.save();
+                  ctx.translate((x1 + x2) / 2, (y1 + y2) / 2);
+                  ctx.rotate(Math.atan2(y2 - y1, x2 - x1));
+                  fillRoundHole(0, 0, slotW, slotH, Math.min(slotW, slotH) * 0.45);
+                  ctx.restore();
+                }
+              }
+            }
+          }
+
+          // 3. Центрові прорізи під електроди точкового зварювання на кожній банці
+          const slitW = Math.max(0.85, 1.35 * scale) + expand * 1.45;
+          const slitH = Math.max(2.2, tileS * 0.56 * scale) + expand * 1.1;
+          nodeCells.forEach(c => {
+            fillRoundHole(mapX(c.x), mapY(c.z), slitW, slitH, Math.min(slitW, slitH) * 0.48);
+          });
+        };
+
+        // Спочатку малюємо чітку обводку отворів виключно по площині пластини (source-atop)
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.fillStyle = style.border;
+        drawAllCutouts(padBorder * 0.85);
+        ctx.restore();
+
+        // Потім вирізаємо наскрізні прозорі отвори (destination-out)
+        ctx.save();
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.fillStyle = '#000000';
+        drawAllCutouts(0);
+        ctx.restore();
+      }
+
+      // Точки точкового зварювання (4 шт. на кожен елемент — обабіч прорізу)
+      ctx.fillStyle = style.weldDot;
+      const dotOffX = tileS * (state.stripHoles ? 0.24 : 0.20) * scale;
+      const dotOffY = tileS * 0.20 * scale;
+      const dotR = Math.max(1.3, 0.68 * scale);
+      nodeCells.forEach(c => {
+        const cx = mapX(c.x), cy = mapY(c.z);
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy]) => {
+          ctx.beginPath();
+          ctx.arc(cx + sx * dotOffX, cy + sy * dotOffY, dotR, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      });
+    }
+
+    function addNodePlateMesh3D(nodeCells, yPos, isTop, spec, layout, style, renderOrder) {
+      if (!nodeCells || nodeCells.length === 0) return;
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      nodeCells.forEach(c => {
+        minX = Math.min(minX, c.x - spec.d / 2);
+        maxX = Math.max(maxX, c.x + spec.d / 2);
+        minZ = Math.min(minZ, c.z - spec.d / 2);
+        maxZ = Math.max(maxZ, c.z + spec.d / 2);
+      });
+      const padMm = 2.0;
+      const wMm = (maxX - minX) + padMm * 2;
+      const hMm = (maxZ - minZ) + padMm * 2;
+      const scale = Math.min(5.0, 1024 / Math.max(wMm, hMm, 1));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(16, Math.ceil(wMm * scale));
+      canvas.height = Math.max(16, Math.ceil(hMm * scale));
+      const ctx = canvas.getContext('2d');
+      const mapX = (x) => (x - minX + padMm) * scale;
+      const mapY = (z) => (z - minZ + padMm) * scale;
+
+      drawNodePlateOnCanvas(ctx, nodeCells, mapX, mapY, scale, spec, layout, style, state.packing === 'hex');
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.needsUpdate = true;
+
+      const geo = new THREE.PlaneGeometry(wMm, hMm);
+      const isTranslucent = style.opacity < 0.99;
+      const mat = state.xrayMode
+        ? new THREE.MeshBasicMaterial({
+            map: tex,
+            transparent: true,
+            opacity: style.opacity,
+            alphaTest: isTranslucent ? 0.02 : 0.25,
+            depthWrite: !isTranslucent,
+            side: THREE.DoubleSide
+          })
+        : new THREE.MeshStandardMaterial({
+            map: tex,
+            transparent: true,
+            alphaTest: 0.2,
+            roughness: 0.36,
+            metalness: 0.14,
+            side: THREE.DoubleSide
+          });
+
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.set((minX + maxX) / 2, yPos, (minZ + maxZ) / 2);
+      mesh.renderOrder = renderOrder;
+      packGroup.add(mesh);
+    }
+
+    function render3DPack(layout) {
+      if (!packGroup) return;
+      clearGroup(packGroup);
+
+      const { slots, groupsMap, foldOverEdges, spec } = layout;
+      if (!slots || slots.length === 0) return;
+
+      const radius = spec.d / 2;
+      const bodyGeo = new THREE.CylinderGeometry(radius, radius, spec.h, 24);
+      const capGeo = new THREE.CircleGeometry(radius * 0.94, 24);
+      const posTex = createPositiveCapTexture();
+      const negTex = createNegativeCapTexture();
+
+      const posMat = state.xrayMode
+        ? new THREE.MeshBasicMaterial({ map: posTex, transparent: true, opacity: 0.72, depthWrite: false })
+        : new THREE.MeshStandardMaterial({ map: posTex, roughness: 0.35, metalness: 0.1 });
+      const negMat = state.xrayMode
+        ? new THREE.MeshBasicMaterial({ map: negTex, transparent: true, opacity: 0.72, depthWrite: false })
+        : new THREE.MeshStandardMaterial({ map: negTex, roughness: 0.45, metalness: 0.3 });
+
+      const xrayBodyMat = new THREE.MeshBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.08, depthWrite: false });
+      const xrayEdgeMat = new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.25 });
+      const spareBodyMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.24, depthWrite: false });
+      const spareEdgeMat = new THREE.LineBasicMaterial({ color: 0xb45309, transparent: true, opacity: 0.72 });
+
+      const layersMap = new Map();
+      const matCache = new Map();
+
+      slots.forEach(slot => {
+        const cellContainer = new THREE.Group();
+        cellContainer.position.set(slot.x, slot.y, slot.z);
+
+        if (slot.isSpare) {
+          const spareMesh = new THREE.Mesh(bodyGeo, spareBodyMat);
+          spareMesh.renderOrder = 2;
+          cellContainer.add(spareMesh);
+          cellContainer.add(new THREE.LineSegments(new THREE.EdgesGeometry(bodyGeo, 35), spareEdgeMat));
+          packGroup.add(cellContainer);
+          if (!layersMap.has(slot.layer)) layersMap.set(slot.layer, []);
+          layersMap.get(slot.layer).push(slot);
+          return;
+        }
+
+        if (slot.polarityUp < 0) cellContainer.rotation.z = Math.PI;
+
+        if (state.xrayMode) {
+          const m = new THREE.Mesh(bodyGeo, xrayBodyMat);
+          m.renderOrder = 1;
+          cellContainer.add(m);
+          cellContainer.add(new THREE.LineSegments(new THREE.EdgesGeometry(bodyGeo, 35), xrayEdgeMat));
+        } else {
+          const colorHex = state.colorMode === 'groups'
+            ? GROUP_COLORS[slot.group % GROUP_COLORS.length]
+            : spec.wrapColor;
+          const lbl = state.colorMode === 'groups' ? `S${slot.group + 1}` : spec.label;
+          const cacheKey = `${colorHex}_${lbl}`;
+          if (!matCache.has(cacheKey)) {
+            matCache.set(cacheKey, new THREE.MeshStandardMaterial({
+              map: createLabelTexture(colorHex, lbl),
+              roughness: 0.42,
+              metalness: 0.08
+            }));
+          }
+          cellContainer.add(new THREE.Mesh(bodyGeo, matCache.get(cacheKey)));
+        }
+
+        const topCap = new THREE.Mesh(capGeo, posMat);
+        topCap.position.y = spec.h / 2 + 0.05;
+        topCap.rotation.x = -Math.PI / 2;
+        cellContainer.add(topCap);
+
+        const botCap = new THREE.Mesh(capGeo, negMat);
+        botCap.position.y = -spec.h / 2 - 0.05;
+        botCap.rotation.x = Math.PI / 2;
+        cellContainer.add(botCap);
+
+        packGroup.add(cellContainer);
+        if (!layersMap.has(slot.layer)) layersMap.set(slot.layer, []);
+        layersMap.get(slot.layer).push(slot);
+      });
+
+      // Пластикові холдери (виключно для режиму 'grid')
+      layersMap.forEach((lSlots) => {
+        if (state.packing !== 'grid') return;
+        let lxMin = Infinity, lxMax = -Infinity, lzMin = Infinity, lzMax = -Infinity;
+        const ly = lSlots[0].y;
+        lSlots.forEach(s => {
+          lxMin = Math.min(lxMin, s.x - radius - (layout.holderOverhang || 0));
+          lxMax = Math.max(lxMax, s.x + radius + (layout.holderOverhang || 0));
+          lzMin = Math.min(lzMin, s.z - radius - (layout.holderOverhang || 0));
+          lzMax = Math.max(lzMax, s.z + radius + (layout.holderOverhang || 0));
+        });
+        const hMat = state.xrayMode
+          ? new THREE.MeshBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.06, depthWrite: false })
+          : new THREE.MeshStandardMaterial({ color: 0x26292e, roughness: 0.8 });
+        const hGeo = new THREE.BoxGeometry(lxMax - lxMin, 3.2, lzMax - lzMin);
+        const hTop = new THREE.Mesh(hGeo, hMat);
+        hTop.position.set((lxMin + lxMax) / 2, ly + spec.h / 2 - 2.0, (lzMin + lzMax) / 2);
+        const hBot = new THREE.Mesh(hGeo, hMat);
+        hBot.position.set((lxMin + lxMax) / 2, ly - spec.h / 2 + 2.0, (lzMin + lzMax) / 2);
+        packGroup.add(hTop, hBot);
+      });
+
+      // Нікелеві / мідні суцільні квадратні або перфоровані пластини
+      if (state.showNickel) {
+        const showTop = !state.xrayMode || state.xrayLayerFilter === 'both' || state.xrayLayerFilter === 'top';
+        const showBot = !state.xrayMode || state.xrayLayerFilter === 'both' || state.xrayLayerFilter === 'bottom';
+        const baseMetal = state.copperBusbar ? 0xd97706 : 0xdce2e8;
+        const foldMat = new THREE.MeshStandardMaterial({
+          color: state.xrayMode ? 0xeab308 : baseMetal,
+          roughness: 0.35,
+          metalness: 0.18
+        });
+
+        const getPlateStyle = (node, isTop) => {
+          if (state.xrayMode) {
+            if (isTop) {
+              if (node.role === 'neg') return { fill: '#10b981', border: '#047857', weldDot: '#064e3b', opacity: 0.62 };
+              if (node.role === 'pos') return { fill: '#ef4444', border: '#b91c1c', weldDot: '#7f1d1d', opacity: 0.62 };
+              return { fill: '#0284c7', border: '#0369a1', weldDot: '#0c4a6e', opacity: 0.56 };
+            }
+            if (node.role === 'pos') return { fill: '#ef4444', border: '#991b1b', weldDot: '#7f1d1d', opacity: 1.0 };
+            return { fill: '#f97316', border: '#c2410c', weldDot: '#7c2d12', opacity: 1.0 };
+          }
+          if (state.copperBusbar) {
+            const border = node.role === 'neg' ? '#18181b' : (node.role === 'pos' ? '#b91c1c' : '#92400e');
+            return { fill: '#e8a25d', border, weldDot: '#78350f', opacity: 1.0 };
+          }
+          const border = node.role === 'neg' ? '#18181b' : (node.role === 'pos' ? '#dc2626' : '#475569');
+          return { fill: '#e2e8f0', border, weldDot: '#475569', opacity: 1.0 };
+        };
+
+        const renderFaceNodes = (nodes, isTop) => {
+          nodes.forEach(node => {
+            const byLayer = new Map();
+            node.cells.forEach(c => {
+              if (!byLayer.has(c.layer)) byLayer.set(c.layer, []);
+              byLayer.get(c.layer).push(c);
+            });
+            const style = getPlateStyle(node, isTop);
+            const order = isTop ? 9 : 4;
+            byLayer.forEach(lCells => {
+              const yPos = lCells[0].y + (isTop ? (spec.h / 2 + 0.55) : (-spec.h / 2 - 0.55));
+              addNodePlateMesh3D(lCells, yPos, isTop, spec, layout, style, order);
+
+              // Ізольована дугоподібна перемичка проводом, якщо банки розділені порожнім місцем
+              const jumperLinks = findNodeBridgeLinks(lCells, state.packing === 'hex', layout.pitchX, layout.pitchZ)
+                .filter(l => l.kind === 'jumper');
+              jumperLinks.forEach(({ a, b }) => {
+                const pA = new THREE.Vector3(a.x, yPos + (isTop ? 0.35 : -0.35), a.z);
+                const pB = new THREE.Vector3(b.x, yPos + (isTop ? 0.35 : -0.35), b.z);
+                const dist = pA.distanceTo(pB);
+                const archH = Math.min(20, 6.5 + dist * 0.14) * (isTop ? 1 : -1);
+                const mid = new THREE.Vector3((pA.x + pB.x) / 2, pA.y + archH, (pA.z + pB.z) / 2);
+                const curve = new THREE.QuadraticBezierCurve3(pA, mid, pB);
+                const tubeGeo = new THREE.TubeGeometry(curve, 20, 1.35, 10, false);
+                const wireColor = node.role === 'neg'
+                  ? (state.xrayMode ? 0x10b981 : 0x18181b)
+                  : (node.role === 'pos' ? 0xef4444 : (isTop ? 0x0284c7 : 0xf97316));
+                const wireMat = state.xrayMode
+                  ? new THREE.MeshBasicMaterial({ color: wireColor })
+                  : new THREE.MeshStandardMaterial({ color: wireColor, roughness: 0.42, metalness: 0.14 });
+                const wireMesh = new THREE.Mesh(tubeGeo, wireMat);
+                wireMesh.renderOrder = isTop ? 12 : 11;
+                packGroup.add(wireMesh);
+
+                [pA, pB].forEach(pt => {
+                  const padGeo = new THREE.CylinderGeometry(2.2, 2.2, 1.0, 16);
+                  const padMat = wireMat.clone();
+                  const pad = new THREE.Mesh(padGeo, padMat);
+                  pad.position.copy(pt);
+                  pad.renderOrder = isTop ? 12 : 11;
+                  packGroup.add(pad);
+                });
+              });
+            });
+          });
+        };
+
+        if (showTop && layout.topNodes) renderFaceNodes(layout.topNodes, true);
+        if (showBot && layout.bottomNodes) renderFaceNodes(layout.bottomNodes, false);
+
+        // Міжповерхові вертикальні переходи (для багатошарових збірок)
+        const stripW = Math.min(8.0, spec.d * 0.42);
+        foldOverEdges.forEach(e => {
+          const yA = e.isTopBridge ? (e.a.y + spec.h / 2 + 0.65) : (e.a.y - spec.h / 2 - 0.65);
+          const yB = e.isTopBridge ? (e.b.y + spec.h / 2 + 0.65) : (e.b.y - spec.h / 2 - 0.65);
+          if ((e.isTopBridge && showTop) || (!e.isTopBridge && showBot)) {
+            const dy = Math.abs(yB - yA) + 1.0;
+            const geo = new THREE.BoxGeometry(stripW, dy, 0.7);
+            const mesh = new THREE.Mesh(geo, foldMat);
+            mesh.position.set((e.a.x + e.b.x) / 2, (yA + yB) / 2, (e.a.z + e.b.z) / 2);
+            mesh.renderOrder = 10;
+            packGroup.add(mesh);
+          }
+        });
+      }
+
+      // 3D-мітки груп S1..SN та балансувальних виводів B0..BN
+      if (state.showLabels) {
+        groupsMap.forEach((gCells, gIdx) => {
+          if (gCells.length === 0) return;
+          const avgX = gCells.reduce((s, c) => s + c.x, 0) / gCells.length;
+          const avgZ = gCells.reduce((s, c) => s + c.z, 0) / gCells.length;
+          const maxY = Math.max(...gCells.map(c => c.y)) + spec.h / 2;
+          const spGroup = createTextSprite(`S${gIdx + 1}`, '#0f172a', '#ffffff', '#38bdf8');
+          spGroup.position.set(avgX, maxY + 13.5, avgZ);
+          packGroup.add(spGroup);
+        });
+
+        const placeNodeBadge = (nodes, isTop) => {
+          nodes.forEach(node => {
+            if (!node.cells || node.cells.length === 0) return;
+            const avgX = node.cells.reduce((s, c) => s + c.x, 0) / node.cells.length;
+            const avgZ = node.cells.reduce((s, c) => s + c.z, 0) / node.cells.length;
+            const yEdge = isTop
+              ? Math.max(...node.cells.map(c => c.y)) + spec.h / 2 + 5.0
+              : Math.min(...node.cells.map(c => c.y)) - spec.h / 2 - 5.2;
+            let bg = '#f59e0b', fg = '#09090b';
+            if (node.role === 'neg') { bg = '#18181b'; fg = '#ffffff'; }
+            else if (node.role === 'pos') { bg = '#dc2626'; fg = '#ffffff'; }
+            const sp = createTextSprite(node.label, bg, fg, '#ffffff');
+            sp.position.set(avgX, yEdge, avgZ);
+            packGroup.add(sp);
+          });
+        };
+
+        if (layout.topNodes) placeNodeBadge(layout.topNodes, true);
+        if (layout.bottomNodes) placeNodeBadge(layout.bottomNodes, false);
+      }
+
+      // Плата BMS
+      if (state.includeBmsSpace) {
+        let bxMin = Infinity, bxMax = -Infinity, bzMax = -Infinity;
+        slots.forEach(s => {
+          bxMin = Math.min(bxMin, s.x - radius);
+          bxMax = Math.max(bxMax, s.x + radius);
+          bzMax = Math.max(bzMax, s.z + radius);
+        });
+        const bmsW = Math.min(Math.max(36, (bxMax - bxMin) * 0.72), bxMax - bxMin + 4);
+        const bmsH = Math.min(spec.h * 0.65, 48);
+        const bmsGeo = new THREE.BoxGeometry(bmsW, bmsH, 8);
+        const bmsMat = new THREE.MeshStandardMaterial({
+          color: 0x1e3a8a,
+          roughness: 0.4,
+          metalness: 0.35,
+          transparent: state.xrayMode,
+          opacity: state.xrayMode ? 0.32 : 1.0
+        });
+        const bmsMesh = new THREE.Mesh(bmsGeo, bmsMat);
+        bmsMesh.position.set(0, 0, bzMax + 9);
+        packGroup.add(bmsMesh);
+      }
+
+      const maxDim = Math.max(layout.dimW, layout.dimH, layout.dimL, 65);
+      lastCameraDist = Math.max(125, maxDim * 1.65);
+    }
+
+    function setCameraView(mode) {
+      if (!camera || !controls) return;
+      state.cameraView = mode;
+      const d = lastCameraDist;
+      if (mode === 'top') { camera.position.set(0, d * 1.15, 0.1); }
+      else if (mode === 'bottom') { camera.position.set(0, -d * 1.15, 0.1); }
+      else { camera.position.set(d * 0.68, d * 0.62, d * 0.82); }
+      controls.target.set(0, 0, 0);
+      controls.update();
+    }
+
+    // =========================================================================
+    // 5. ДЗЕРКАЛЬНА 2D-СХЕМА ЗВАРЮВАННЯ (ВЕРХ + НИЗ)
+    // =========================================================================
+    function render2DSchematic(layout) {
+      const wrapper = document.getElementById('container-2d');
+      const { slots, spec } = layout;
+      if (!slots || slots.length === 0) {
+        wrapper.innerHTML = `<div class="bg-white rounded-xl border border-dashed border-gray-300 p-6 text-center text-xs text-gray-500">Додайте елементи у конструктор «Своя форма», щоб побачити 2D-схему зварювання.</div>`;
+        return;
+      }
+
+      const layersMap = new Map();
+      slots.forEach(s => {
+        if (!layersMap.has(s.layer)) layersMap.set(s.layer, []);
+        layersMap.get(s.layer).push(s);
+      });
+
+      const scale = 2.05;
+      const pad = 28;
+      const buildSideSvg = (lSlots, layerIdx, isBottom) => {
+        let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+        lSlots.forEach(s => {
+          minX = Math.min(minX, s.x - spec.d / 2); maxX = Math.max(maxX, s.x + spec.d / 2);
+          minZ = Math.min(minZ, s.z - spec.d / 2); maxZ = Math.max(maxZ, s.z + spec.d / 2);
+        });
+        const w = Math.round((maxX - minX) * scale + pad * 2);
+        const h = Math.round((maxZ - minZ) * scale + pad * 2);
+        const mapX = (x) => isBottom ? (pad + (maxX - x) * scale) : (pad + (x - minX) * scale);
+        const mapY = (z) => pad + (z - minZ) * scale;
+
+        const sideNodes = (isBottom ? layout.bottomNodes : layout.topNodes) || [];
+        const lines = [];
+        lines.push(`<svg viewBox="0 0 ${w} ${h}" class="w-full h-auto max-h-72 mx-auto">`);
+
+        const plateBoxS = (spec.d + (state.packing === 'grid' ? 1.8 : 0.35)) * scale * 0.96;
+        const halfP = plateBoxS / 2;
+        const nodeBadges = [];
+        const jumperPaths = [];
+        sideNodes.forEach(node => {
+          const nCells = node.cells.filter(c => c.layer === layerIdx);
+          if (nCells.length === 0) return;
+
+          const plateFill = node.role === 'neg' ? '#d1fae5' : (node.role === 'pos' ? '#fee2e2' : (isBottom ? '#ffedd5' : '#e0f2fe'));
+          const plateStroke = node.role === 'neg' ? '#059669' : (node.role === 'pos' ? '#dc2626' : (isBottom ? '#ea580c' : '#0284c7'));
+
+          // Знаходимо діагональні перемички й проводи-перемички для 2D-креслення
+          const bridgeLinks = findNodeBridgeLinks(nCells, state.packing === 'hex', layout.pitchX, layout.pitchZ);
+          const diagW = Math.max(5.5, spec.d * 0.28 * scale);
+          bridgeLinks.forEach(({ a, b, kind }) => {
+            const x1 = mapX(a.x), y1 = mapY(a.z);
+            const x2 = mapX(b.x), y2 = mapY(b.z);
+            if (kind === 'diagonal') {
+              lines.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${plateStroke}" stroke-width="${(diagW + 2.8).toFixed(1)}" stroke-linecap="round" />`);
+              lines.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${plateFill}" stroke-width="${diagW.toFixed(1)}" stroke-linecap="round" />`);
+            } else {
+              jumperPaths.push({ x1, y1, x2, y2, stroke: plateStroke });
+            }
+          });
+
+          const byRC = new Map(nCells.map(c => [`${c.row}_${c.col}`, c]));
+          nCells.forEach(c => {
+            const cx = mapX(c.x), cy = mapY(c.z);
+            lines.push(`<rect x="${(cx - halfP).toFixed(1)}" y="${(cy - halfP).toFixed(1)}" width="${plateBoxS.toFixed(1)}" height="${plateBoxS.toFixed(1)}" rx="6" fill="${plateFill}" stroke="${plateStroke}" stroke-width="1.6" />`);
+            if (state.packing !== 'hex') {
+              const cR = byRC.get(`${c.row}_${c.col + 1}`);
+              const cD = byRC.get(`${c.row + 1}_${c.col}`);
+              const cRD = byRC.get(`${c.row + 1}_${c.col + 1}`);
+              if (cR) {
+                const x1 = Math.min(cx, mapX(cR.x)), x2 = Math.max(cx, mapX(cR.x));
+                lines.push(`<rect x="${x1.toFixed(1)}" y="${(cy - halfP + 1).toFixed(1)}" width="${(x2 - x1).toFixed(1)}" height="${(plateBoxS - 2).toFixed(1)}" fill="${plateFill}" />`);
+              }
+              if (cD) {
+                const y1 = Math.min(cy, mapY(cD.z)), y2 = Math.max(cy, mapY(cD.z));
+                lines.push(`<rect x="${(cx - halfP + 1).toFixed(1)}" y="${y1.toFixed(1)}" width="${(plateBoxS - 2).toFixed(1)}" height="${(y2 - y1).toFixed(1)}" fill="${plateFill}" />`);
+              }
+              if (cR && cD && cRD) {
+                const x1 = Math.min(cx, mapX(cR.x)), x2 = Math.max(cx, mapX(cR.x));
+                const y1 = Math.min(cy, mapY(cD.z)), y2 = Math.max(cy, mapY(cD.z));
+                lines.push(`<rect x="${x1.toFixed(1)}" y="${y1.toFixed(1)}" width="${(x2 - x1).toFixed(1)}" height="${(y2 - y1).toFixed(1)}" fill="${plateFill}" />`);
+              }
+            }
+          });
+          if (state.packing === 'hex') {
+            const hexDist = layout.pitchX * 1.18;
+            for (let i = 0; i < nCells.length; i++) {
+              for (let j = i + 1; j < nCells.length; j++) {
+                if (Math.hypot(nCells[i].x - nCells[j].x, nCells[i].z - nCells[j].z) <= hexDist) {
+                  lines.push(`<line x1="${mapX(nCells[i].x).toFixed(1)}" y1="${mapY(nCells[i].z).toFixed(1)}" x2="${mapX(nCells[j].x).toFixed(1)}" y2="${mapY(nCells[j].z).toFixed(1)}" stroke="${plateStroke}" stroke-width="${(spec.d * 0.45 * scale).toFixed(1)}" stroke-linecap="round" opacity="0.28" />`);
+                }
+              }
+            }
+            if (state.stripHoles) {
+              for (let i = 0; i < nCells.length; i++) {
+                for (let j = i + 1; j < nCells.length; j++) {
+                  if (Math.hypot(nCells[i].x - nCells[j].x, nCells[i].z - nCells[j].z) > hexDist) continue;
+                  for (let k = j + 1; k < nCells.length; k++) {
+                    if (Math.hypot(nCells[i].x - nCells[k].x, nCells[i].z - nCells[k].z) <= hexDist &&
+                        Math.hypot(nCells[j].x - nCells[k].x, nCells[j].z - nCells[k].z) <= hexDist) {
+                      const cx = (mapX(nCells[i].x) + mapX(nCells[j].x) + mapX(nCells[k].x)) / 3;
+                      const cy = (mapY(nCells[i].z) + mapY(nCells[j].z) + mapY(nCells[k].z)) / 3;
+                      const hr = Math.max(2.6, Math.min(layout.pitchX, layout.pitchZ) * 0.14 * scale);
+                      lines.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${hr.toFixed(1)}" fill="#ffffff" stroke="${plateStroke}" stroke-width="1.2" />`);
+                    }
+                  }
+                }
+              }
+            }
+          } else if (state.stripHoles) {
+            nCells.forEach(c => {
+              const cR = byRC.get(`${c.row}_${c.col + 1}`);
+              const cD = byRC.get(`${c.row + 1}_${c.col}`);
+              const cRD = byRC.get(`${c.row + 1}_${c.col + 1}`);
+              if (cR && cD && cRD) {
+                const mx = (mapX(c.x) + mapX(cRD.x)) / 2;
+                const my = (mapY(c.z) + mapY(cRD.z)) / 2;
+                const hw = Math.max(5, Math.min(layout.pitchX, layout.pitchZ) * 0.34 * scale);
+                lines.push(`<rect x="${(mx - hw / 2).toFixed(1)}" y="${(my - hw / 2).toFixed(1)}" width="${hw.toFixed(1)}" height="${hw.toFixed(1)}" rx="3.5" fill="#ffffff" stroke="${plateStroke}" stroke-width="1.2" />`);
+              }
+              if (cR) {
+                const mx = (mapX(c.x) + mapX(cR.x)) / 2;
+                const my = mapY(c.z);
+                const sw = Math.max(2.0, (layout.pitchX - spec.d * 0.86) * 0.55 * scale);
+                const sh = Math.max(5.5, spec.d * 0.34 * scale);
+                lines.push(`<rect x="${(mx - sw / 2).toFixed(1)}" y="${(my - sh / 2).toFixed(1)}" width="${sw.toFixed(1)}" height="${sh.toFixed(1)}" rx="${(sw / 2).toFixed(1)}" fill="#ffffff" stroke="${plateStroke}" stroke-width="1.0" />`);
+              }
+              if (cD) {
+                const mx = mapX(c.x);
+                const my = (mapY(c.z) + mapY(cD.z)) / 2;
+                const sw = Math.max(5.5, spec.d * 0.34 * scale);
+                const sh = Math.max(2.0, (layout.pitchZ - spec.d * 0.86) * 0.55 * scale);
+                lines.push(`<rect x="${(mx - sw / 2).toFixed(1)}" y="${(my - sh / 2).toFixed(1)}" width="${sw.toFixed(1)}" height="${sh.toFixed(1)}" rx="${(sh / 2).toFixed(1)}" fill="#ffffff" stroke="${plateStroke}" stroke-width="1.0" />`);
+              }
+            });
+          }
+          const avgX = nCells.reduce((s, c) => s + mapX(c.x), 0) / nCells.length;
+          const avgY = nCells.reduce((s, c) => s + mapY(c.z), 0) / nCells.length;
+          nodeBadges.push({ x: avgX, y: avgY, label: node.label, role: node.role });
+        });
+
+        lSlots.forEach(s => {
+          const cx = mapX(s.x).toFixed(1);
+          const cy = mapY(s.z).toFixed(1);
+          const r = ((spec.d / 2) * scale * 0.86).toFixed(1);
+
+          if (s.isSpare) {
+            lines.push(`<circle cx="${cx}" cy="${cy}" r="${r}" fill="#fef3c7" stroke="#d97706" stroke-width="1.8" stroke-dasharray="4 3" />`);
+            lines.push(`<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="middle" font-family="Inter, sans-serif" font-size="9.5" font-weight="800" fill="#92400e">Рез</text>`);
+            return;
+          }
+
+          const isPlusHere = isBottom ? s.polarityUp < 0 : s.polarityUp > 0;
+          const fill = GROUP_COLORS[s.group % GROUP_COLORS.length];
+
+          lines.push(`<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="${isPlusHere ? '#dc2626' : '#18181b'}" stroke-width="2.0" />`);
+          lines.push(`<text x="${cx}" y="${(parseFloat(cy) - 4.8).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-family="Inter, sans-serif" font-size="8.2" font-weight="800" fill="#0f172a">S${s.group + 1}</text>`);
+          lines.push(`<text x="${cx}" y="${(parseFloat(cy) + 5.8).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-family="Inter, sans-serif" font-size="11.5" font-weight="900" fill="${isPlusHere ? '#dc2626' : '#09090b'}">${isPlusHere ? '+' : '−'}</text>`);
+        });
+
+        // Ізольовані перемички проводом малюємо пунктирною дугою поверх елементів
+        jumperPaths.forEach(({ x1, y1, x2, y2, stroke }) => {
+          const dx = x2 - x1, dy = y2 - y1;
+          const len = Math.max(1, Math.hypot(dx, dy));
+          const bow = Math.min(34, len * 0.28);
+          const nx = -dy / len, ny = dx / len;
+          const cpx = Math.max(10, Math.min(w - 10, (x1 + x2) / 2 + nx * bow));
+          const cpy = Math.max(10, Math.min(h - 10, (y1 + y2) / 2 + ny * bow));
+          lines.push(`<path d="M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${cpx.toFixed(1)} ${cpy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" opacity="0.9" />`);
+          lines.push(`<path d="M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${cpx.toFixed(1)} ${cpy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="${stroke}" stroke-width="2.6" stroke-dasharray="6 4" stroke-linecap="round" />`);
+          lines.push(`<circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="3.4" fill="${stroke}" stroke="#ffffff" stroke-width="1.2" />`);
+          lines.push(`<circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="3.4" fill="${stroke}" stroke="#ffffff" stroke-width="1.2" />`);
+        });
+
+        nodeBadges.forEach(b => {
+          const bw = Math.max(30, b.label.length * 6.5 + 10);
+          const bg = b.role === 'neg' ? '#18181b' : (b.role === 'pos' ? '#dc2626' : '#f59e0b');
+          const fg = b.role === 'bal' ? '#09090b' : '#ffffff';
+          lines.push(`<rect x="${(b.x - bw / 2).toFixed(1)}" y="${(b.y - 9).toFixed(1)}" width="${bw.toFixed(1)}" height="18" rx="9" fill="${bg}" stroke="#ffffff" stroke-width="1.5" opacity="0.96" />`);
+          lines.push(`<text x="${b.x.toFixed(1)}" y="${(b.y + 0.5).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-family="Inter, sans-serif" font-size="9" font-weight="800" fill="${fg}">${b.label}</text>`);
+        });
+
+        lines.push(`</svg>`);
+        return lines.join('');
+      };
+
+      let html = '';
+      layersMap.forEach((lSlots, layerIdx) => {
+        html += `
+          <div class="bg-gray-50 rounded-2xl border border-gray-200 p-3 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs font-extrabold text-zinc-800">Шар ${layerIdx + 1} (${lSlots.length} шт.)</div>
+              ${layout.jumperBridgeCount > 0 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">Пунктир = ізольований провід-перемичка</span>` : ''}
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div class="bg-white rounded-xl border border-sky-200 p-2.5">
+                <div class="text-[11px] font-bold text-sky-800 mb-1">Сторона А — ВЕРХ (сині шини)</div>
+                ${buildSideSvg(lSlots, layerIdx, false)}
+              </div>
+              <div class="bg-white rounded-xl border border-orange-200 p-2.5">
+                <div class="text-[11px] font-bold text-orange-800 mb-1">Сторона Б — НИЗ (дзеркально ↔)</div>
+                ${buildSideSvg(lSlots, layerIdx, true)}
+              </div>
+            </div>
+          </div>`;
+      });
+      wrapper.innerHTML = html;
+    }
+
+    // =========================================================================
+    // 6. РЕДАКТОР "СВОЯ ФОРМА"
+    // =========================================================================
+    function applyCustomCellToggle(r, c, newVal) {
+      if (state.customMask[r][c] === newVal) return;
+      state.customMask[r][c] = newVal;
+      updateAll();
+    }
+
+    function renderCustomShapeEditor(layout) {
+      const editor = document.getElementById('custom-shape-editor');
+      if (state.shape !== 'custom') { editor.classList.add('hidden'); return; }
+      editor.classList.remove('hidden');
+      ensureCustomMaskInitialized();
+
+      const rows = state.customRows;
+      const cols = state.customCols;
+      const isHex = state.packing === 'hex';
+      const hasHolders = state.packing === 'grid';
+
+      document.getElementById('val-cs-s').textContent = state.S;
+      document.getElementById('val-cs-l').textContent = state.layers;
+      document.getElementById('val-cs-cols').textContent = cols;
+      document.getElementById('val-cs-rows').textContent = rows;
+
+      document.querySelectorAll('.custom-pack-btn').forEach(b => {
+        const active = b.dataset.packing === state.packing;
+        b.className = active
+          ? 'custom-pack-btn px-2.5 py-1.5 rounded-full border border-zinc-900 bg-zinc-900 text-white text-[11px] font-bold transition shadow-sm'
+          : 'custom-pack-btn px-2.5 py-1.5 rounded-full border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 text-[11px] font-bold transition';
+      });
+
+      const cStats = getCustomMaskStats();
+      const layerPrefix = cStats.layers > 1 ? `${cStats.layers}ш × ${cStats.activePerLayer} = ` : '';
+      document.getElementById('custom-slot-counter').textContent = `Обрано: ${layerPrefix}${cStats.totalPlaced} шт.`;
+
+      const formulaBox = document.getElementById('custom-formula-box');
+      if (cStats.totalPlaced < state.S) {
+        const need = state.S - cStats.totalPlaced;
+        formulaBox.className = 'rounded-xl p-2.5 border text-xs leading-snug bg-red-50 border-red-200 text-red-900 flex flex-wrap items-center justify-between gap-2';
+        formulaBox.innerHTML = `
+          <span>Зараз <strong>${cStats.totalPlaced} шт.</strong> — для <strong>${state.S}S</strong> не вистачає ще <strong>${need} шт.</strong></span>
+          <button type="button" id="btn-custom-auto-fix" class="px-2.5 py-1 rounded-full bg-red-600 hover:bg-red-700 text-white font-bold text-[11px] transition shrink-0">Додати до ${state.S}S1P</button>`;
+        document.getElementById('btn-custom-auto-fix').addEventListener('click', () => { fillCustomToTotalCount(state.S); updateAll(); });
+      } else if (cStats.remainder === 0) {
+        formulaBox.className = 'rounded-xl p-2.5 border text-xs leading-snug bg-emerald-50 border-emerald-200 text-emerald-950';
+        formulaBox.innerHTML = `<strong>${state.S}S × ${cStats.effP}P = ${cStats.usedCells} шт.</strong> — ідеально рівно, без залишків!`;
+      } else {
+        const canTrimExact = cStats.remainder % cStats.layers === 0;
+        const canAddExact = cStats.missingToNextP % cStats.layers === 0;
+        formulaBox.className = 'rounded-xl p-2.5 border text-xs leading-snug bg-amber-50 border-amber-300 text-amber-950 space-y-1.5';
+        formulaBox.innerHTML = `
+          <div><strong>${cStats.totalPlaced} шт. ÷ ${state.S}S = ${cStats.effP}P</strong> (${cStats.usedCells} у схемі) + <strong class="text-amber-800">${cStats.remainder} зайві</strong></div>
+          <div class="flex flex-wrap gap-1.5">
+            ${canTrimExact ? `<button type="button" id="btn-custom-trim-rem" class="px-2.5 py-1 rounded-full bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] transition">Прибрати ${cStats.remainder}</button>` : ''}
+            ${canAddExact ? `<button type="button" id="btn-custom-add-next" class="px-2.5 py-1 rounded-full bg-zinc-900 hover:bg-zinc-800 text-white font-bold text-[11px] transition">Додати ${cStats.missingToNextP} → ${cStats.effP + 1}P</button>` : ''}
+            ${(!canTrimExact && !canAddExact) ? `<span class="text-[11px] text-amber-800">При ${cStats.layers} шарах змініть S або додайте/приберіть елементи.</span>` : ''}
+          </div>`;
+        const btnTrim = document.getElementById('btn-custom-trim-rem');
+        if (btnTrim) btnTrim.addEventListener('click', () => { trimCustomCellsByCount(cStats.remainder); updateAll(); });
+        const btnAdd = document.getElementById('btn-custom-add-next');
+        if (btnAdd) btnAdd.addEventListener('click', () => { fillCustomToTotalCount(cStats.usedCells + state.S); updateAll(); });
+      }
+
+      if (layout && (layout.jumperBridgeCount > 0 || layout.diagBridgeCount > 0)) {
+        const note = document.createElement('div');
+        note.className = 'mt-1 pt-1 border-t border-black/10 text-[11px] font-semibold';
+        if (layout.jumperBridgeCount > 0) {
+          note.className += ' text-sky-900';
+          note.textContent = `З'єднання: є ${layout.jumperBridgeCount} перемичка проводом (пунктир/дуга)${layout.diagBridgeCount > 0 ? ` і ${layout.diagBridgeCount} діаг. шина` : ''}.`;
+        } else {
+          note.className += ' text-zinc-700';
+          note.textContent = `Автомаршрут оптимізовано: ${layout.diagBridgeCount} діагональна шина (усі пластини зв'язні).`;
+        }
+        formulaBox.appendChild(note);
+      }
+
+      const slotGroupMap = new Map();
+      if (layout && layout.slots) {
+        layout.slots.forEach(s => { if (s.layer === 0) slotGroupMap.set(`${s.row}_${s.col}`, s); });
+      }
+
+      const slotSize = cols <= 8 ? 30 : (cols <= 11 ? 25 : 22);
+      const gap = hasHolders ? (cols <= 8 ? 6 : 4) : (isHex ? 2 : (cols <= 8 ? 2 : 1));
+      const stepX = slotSize + gap;
+      const stepY = isHex ? Math.round(stepX * 0.8660254) : stepX;
+      const totalW = Math.round((cols - 1) * stepX + slotSize + (isHex && rows > 1 ? stepX * 0.5 : 0));
+      const totalH = Math.round((rows - 1) * stepY + slotSize);
+
+      const container = document.getElementById('custom-grid-container');
+      const sig = `${rows}x${cols}_${state.packing}_${slotSize}_${gap}`;
+
+      if (lastCustomGridSignature !== sig) {
+        container.innerHTML = '';
+        container.style.width = `${totalW}px`;
+        container.style.height = `${totalH}px`;
+        customSlotButtons.length = 0;
+
+        for (let r = 0; r < rows; r++) {
+          const offX = (isHex && r % 2 === 1) ? stepX * 0.5 : 0;
+          for (let c = 0; c < cols; c++) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'custom-slot-btn border';
+            btn.style.width = `${slotSize}px`;
+            btn.style.height = `${slotSize}px`;
+            btn.style.left = `${(c * stepX + offX).toFixed(1)}px`;
+            btn.style.top = `${(r * stepY).toFixed(1)}px`;
+            btn.style.fontSize = slotSize >= 26 ? '9.5px' : '8px';
+
+            btn.addEventListener('pointerdown', (e) => {
+              if (e.pointerType === 'mouse' && e.button === 0) {
+                e.preventDefault();
+                ignoreNextClick = true;
+                isPointerPainting = true;
+                paintTargetValue = !state.customMask[r][c];
+                applyCustomCellToggle(r, c, paintTargetValue);
+              }
+            });
+            btn.addEventListener('pointerenter', (e) => {
+              if (isPointerPainting && e.pointerType === 'mouse' && e.buttons === 1) {
+                applyCustomCellToggle(r, c, paintTargetValue);
+              }
+            });
+            btn.addEventListener('click', () => {
+              if (ignoreNextClick) { ignoreNextClick = false; return; }
+              applyCustomCellToggle(r, c, !state.customMask[r][c]);
+            });
+
+            container.appendChild(btn);
+            customSlotButtons.push({ r, c, btn });
+          }
+        }
+        lastCustomGridSignature = sig;
+      }
+
+      customSlotButtons.forEach(({ r, c, btn }) => {
+        const isActive = state.customMask[r]?.[c];
+        if (!isActive) {
+          btn.style.backgroundColor = '#ffffff';
+          btn.style.borderColor = '#d1d5db';
+          btn.style.borderStyle = 'solid';
+          btn.style.color = '#d1d5db';
+          btn.textContent = '';
+          return;
+        }
+        const slotObj = slotGroupMap.get(`${r}_${c}`);
+        if (slotObj && slotObj.isSpare) {
+          btn.style.backgroundColor = '#fef3c7';
+          btn.style.borderColor = '#d97706';
+          btn.style.borderStyle = 'dashed';
+          btn.style.color = '#92400e';
+          btn.textContent = slotSize >= 26 ? 'Р' : '!';
+        } else {
+          const gIdx = slotObj ? slotObj.group : 0;
+          btn.style.backgroundColor = GROUP_COLORS[gIdx % GROUP_COLORS.length];
+          btn.style.borderColor = 'rgba(15, 23, 42, 0.25)';
+          btn.style.borderStyle = 'solid';
+          btn.style.color = '#0f172a';
+          btn.textContent = slotSize >= 26 ? `S${gIdx + 1}` : `${gIdx + 1}`;
+        }
+      });
+    }
+
+    // =========================================================================
+    // 7. ДОВІДНИК МАЙСТРА (ТАБЛИЦІ)
+    // =========================================================================
+    function renderGuideModalTables(ctrlAmp) {
+      const container = document.getElementById('guide-content');
+      if (!container) return;
+
+      if (currentGuideTab === 'awg') {
+        const rows = CABLE_TABLE.map(r => {
+          const isRec = getRecommendedCable(ctrlAmp).awg === r.awg;
+          return `<tr class="${isRec ? 'bg-emerald-50 font-bold text-emerald-950' : 'border-t border-gray-100'}">
+            <td class="py-2 px-2">до ${r.maxA === 999 ? '150+' : r.maxA} А</td>
+            <td class="py-2 px-2 font-extrabold">${r.awg}</td>
+            <td class="py-2 px-2">${r.mm2}</td>
+            <td class="py-2 px-2">${r.conn}</td>
+          </tr>`;
+        }).join('');
+        container.innerHTML = `<p class="text-gray-600">Для вашого поточного струму контролера <strong>${ctrlAmp} А</strong> оптимальний рядок підсвічено зеленим:</p>
+          <table class="w-full text-left border border-gray-200 rounded-xl overflow-hidden">
+            <thead class="bg-gray-50 text-gray-500"><tr><th class="py-2 px-2">Струм</th><th class="py-2 px-2">Кабель</th><th class="py-2 px-2">Переріз</th><th class="py-2 px-2">Роз'єм</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>`;
+      } else if (currentGuideTab === 'busbar') {
+        const rows = BUSBAR_TABLE.map(r => {
+          const isRec = getRecommendedBusbar(ctrlAmp).size === r.size;
+          return `<tr class="${isRec ? 'bg-emerald-50 font-bold text-emerald-950' : 'border-t border-gray-100'}">
+            <td class="py-2 px-2">до ${r.maxA === 999 ? '120+' : r.maxA} А</td>
+            <td class="py-2 px-2 font-extrabold">${r.size}</td>
+            <td class="py-2 px-2 text-gray-500">${r.note}</td>
+          </tr>`;
+        }).join('');
+        container.innerHTML = `<p class="text-gray-600">Рекомендований переріз нікелю або мідно-нікелевого сендвіча під <strong>${ctrlAmp} А</strong>:</p>
+          <table class="w-full text-left border border-gray-200 rounded-xl overflow-hidden">
+            <thead class="bg-gray-50 text-gray-500"><tr><th class="py-2 px-2">Струм</th><th class="py-2 px-2">Матеріал</th><th class="py-2 px-2">Примітка</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>`;
+      } else if (currentGuideTab === 'bms') {
+        const recBms = getRecommendedBms(ctrlAmp);
+        const recCable = getRecommendedCable(ctrlAmp);
+        container.innerHTML = `
+          <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3 text-emerald-950 space-y-1">
+            <div>Для контролера <strong>${ctrlAmp} А</strong> рекомендовано BMS з запасом ~25%: <strong>≥ ${recBms} А</strong></div>
+            <div>Силовий роз'єм: <strong>${recCable.conn}</strong> • Кабель: <strong>${recCable.awg}</strong></div>
+          </div>
+          <ul class="list-disc pl-5 space-y-1.5 text-gray-700">
+            <li>Термодатчик NTC розміщуйте строго в геометричному центрі збірки між внутрішніми банками.</li>
+            <li>Балансувальні дроти підпаюйте послідовно від <strong>B0 (−)</strong> до <strong>B+${state.S} (+)</strong> та перевіряйте напругу в колодці мультиметром перед підключенням до BMS.</li>
+          </ul>`;
+      } else {
+        const rows = [7, 10, 12, 13, 14, 16, 20].map(s => `
+          <tr class="${s === state.S ? 'bg-emerald-50 font-bold text-emerald-950' : 'border-t border-gray-100'}">
+            <td class="py-2 px-2 font-extrabold">${s}S</td>
+            <td class="py-2 px-2">${(s * 3.0).toFixed(1)} В</td>
+            <td class="py-2 px-2">${(s * 3.65).toFixed(1)} В</td>
+            <td class="py-2 px-2">${(s * 4.2).toFixed(1)} В</td>
+          </tr>`).join('');
+        container.innerHTML = `<table class="w-full text-left border border-gray-200 rounded-xl overflow-hidden">
+          <thead class="bg-gray-50 text-gray-500"><tr><th class="py-2 px-2">Схема</th><th class="py-2 px-2">Мінімум (3.0 В)</th><th class="py-2 px-2">Номінал (3.65 В)</th><th class="py-2 px-2">Максимум (4.2 В)</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+      }
+    }
+
+    // =========================================================================
+    // 8. ОНОВЛЕННЯ ІНТЕРФЕЙСУ ТА РОЗРАХУНКІВ
+    // =========================================================================
+    function updateAll() {
+      const spec = getActiveCellSpec();
+      if (state.shape === 'custom') ensureCustomMaskInitialized();
+      const layout = computePackLayout();
+      const isCustom = state.shape === 'custom';
+      const effP = isCustom ? layout.effP : state.P;
+      const hasValidPack = effP > 0 && layout.usedCells > 0;
+      const activeCellsCount = layout.usedCells;
+      const totalCells = layout.totalPlaced;
+
+      document.getElementById('val-s').textContent = state.S;
+      document.getElementById('val-p').textContent = effP;
+      document.getElementById('val-width').textContent = state.widthCells;
+      document.getElementById('val-layers').textContent = state.layers;
+
+      document.getElementById('auto-p-badge').classList.toggle('hidden', !isCustom);
+      document.getElementById('p-stepper-box').classList.toggle('opacity-60', isCustom);
+
+      const pitchBadge = document.getElementById('packing-pitch-badge');
+      if (state.packing === 'grid') pitchBadge.textContent = `крок ${layout.pitchX.toFixed(1)} мм • з холдерами`;
+      else if (state.packing === 'grid_bare') pitchBadge.textContent = `крок ${layout.pitchX.toFixed(1)} мм • без холдерів`;
+      else pitchBadge.textContent = `крок ${layout.pitchX.toFixed(1)}×${layout.pitchZ.toFixed(1)} мм • макс. економія`;
+
+      document.getElementById('total-cells-badge').textContent = (isCustom && layout.spareCount > 0)
+        ? (hasValidPack ? `${activeCellsCount} + ${layout.spareCount} рез.` : `${totalCells} / ${state.S} шт.`)
+        : `${totalCells} шт.`;
+
+      const cellsWeightG = totalCells * spec.weight;
+      const hwFactor = state.packing === 'grid' ? 0.12 : 0.075;
+      const hardwareWeightG = totalCells > 0 ? (cellsWeightG * hwFactor + (state.includeBmsSpace ? 95 : 30)) : 0;
+      document.getElementById('dim-display').textContent = `${layout.dimW} × ${layout.dimH} × ${layout.dimL} мм ≈`;
+      document.getElementById('weight-display').textContent = `${((cellsWeightG + hardwareWeightG) / 1000).toFixed(2).replace('.', ',')} кг`;
+
+      const vNomNum = state.S * (spec.vNom || 3.65);
+      const vNom = vNomNum.toFixed(1);
+      const vMax = (state.S * 4.2).toFixed(1);
+      const vMin = (state.S * 3.0).toFixed(1);
+
+      document.getElementById('meta-cycles').textContent = `~${spec.cycles || 500} циклів`;
+      document.getElementById('meta-charge').textContent = `${spec.chargeC || 0.5}C`;
+      document.getElementById('meta-weight').textContent = `${spec.weight} г`;
+
+      const ctrlAmp = Math.max(1, parseFloat(document.getElementById('inp-ctrl-amp').value) || 18);
+      state.ctrlAmp = ctrlAmp;
+
+      const recCable = getRecommendedCable(ctrlAmp);
+      const recBms = getRecommendedBms(ctrlAmp);
+      document.getElementById('awg-quick-text').innerHTML =
+        `Кабель: <strong>${recCable.awg}</strong> • Роз'єм: <strong>${recCable.conn}</strong> • BMS: <strong>≥ ${recBms} А</strong>`;
+
+      const badge = document.getElementById('stress-badge');
+      const banner = document.getElementById('stress-banner');
+
+      if (!hasValidPack) {
+        const missing = Math.max(0, state.S - totalCells);
+        document.getElementById('elec-volt').textContent = `${vNom} В / ${vMax} В`;
+        document.getElementById('elec-cutoff').textContent = `Відсічка: ${vMin} В`;
+        document.getElementById('elec-cap').textContent = '0.0 А·год';
+        document.getElementById('elec-cells-count').textContent = `${state.S}S • ${totalCells} / ${state.S} шт.`;
+        document.getElementById('elec-wh').textContent = '0 Вт·год';
+        document.getElementById('elec-range').textContent = 'Додайте елементи';
+        document.getElementById('elec-max-amp').textContent = '0 А (0 Вт)';
+        document.getElementById('elec-charge').textContent = 'Заряд: —';
+        document.getElementById('stat-cell-amp').textContent = '—';
+        document.getElementById('stat-dcir').textContent = '—';
+        document.getElementById('stat-sag').textContent = '—';
+        document.getElementById('stat-heat').textContent = '—';
+        badge.textContent = 'Недобір';
+        badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-red-100 text-red-800';
+        banner.textContent = `У конструкторі розміщено ${totalCells} шт. Для мінімальної збірки ${state.S}S1P потрібно додати ще ${missing} елементів.`;
+        banner.className = 'rounded-2xl p-3 border text-xs leading-relaxed bg-red-50/90 border-red-200 text-red-900';
+      } else {
+        const capAhNum = (effP * spec.cap) / 1000;
+        const capAh = capAhNum.toFixed(1);
+        const energyWh = Math.round(vNomNum * capAhNum);
+        const maxContinuousAmp = Math.round(effP * spec.maxAmp);
+        const maxContinuousWatt = Math.round(maxContinuousAmp * vNomNum);
+        const estRangeKm = Math.round(energyWh / 11.5);
+
+        document.getElementById('elec-volt').textContent = `${vNom} В / ${vMax} В`;
+        document.getElementById('elec-cutoff').textContent = `Відсічка: ${vMin} В`;
+        document.getElementById('elec-cap').textContent = `${capAh} А·год`;
+        document.getElementById('elec-cells-count').textContent = layout.spareCount > 0
+          ? `${state.S}S${effP}P (${activeCellsCount} + ${layout.spareCount} рез.)`
+          : `${state.S}S${effP}P (${activeCellsCount} шт.)`;
+        document.getElementById('elec-wh').textContent = `${energyWh} Вт·год`;
+        document.getElementById('elec-range').textContent = `~${Math.round(estRangeKm * 0.85)}–${estRangeKm} км пробігу`;
+        document.getElementById('elec-max-amp').textContent = `${maxContinuousAmp} А (${maxContinuousWatt} Вт)`;
+        document.getElementById('elec-charge').textContent = `Заряд: ${Math.max(1, Math.round(capAhNum * 0.2))}–${Math.max(2, Math.round(capAhNum * Math.min(0.5, spec.chargeC || 0.3)))} А`;
+
+        const ampPerCell = ctrlAmp / effP;
+        const cRate = ampPerCell / (spec.cap / 1000);
+        const dcirMohm = Math.round((spec.dcir / effP) * state.S + (state.copperBusbar ? 12 : 18));
+        const loadRatio = Math.round((ampPerCell / spec.maxAmp) * 100);
+
+        document.getElementById('stat-cell-amp').textContent = `${ampPerCell.toFixed(2)} А (${cRate.toFixed(2)}C)`;
+        document.getElementById('stat-dcir').textContent = `${dcirMohm} мОм`;
+        document.getElementById('stat-sag').textContent = `${(ctrlAmp * (dcirMohm / 1000)).toFixed(2)} В`;
+        document.getElementById('stat-heat').textContent = `${(ctrlAmp * ctrlAmp * (dcirMohm / 1000)).toFixed(1)} Вт`;
+
+        const coldNote = spec.maxAmpCold && ampPerCell > spec.maxAmpCold
+          ? ` Увага: в холод (<+20°C) даташит обмежує цю модель до ${spec.maxAmpCold} А на банку!` : '';
+
+        if (loadRatio <= 65) {
+          badge.textContent = `Норма (${loadRatio}%)`;
+          badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800';
+          banner.textContent = `Режим безпечний (${ampPerCell.toFixed(1)} А на банку при ліміті ${spec.maxAmp} А): мінімальна просадка та максимальний ресурс комірок.${coldNote}`;
+          banner.className = 'rounded-2xl p-3 border text-xs leading-relaxed bg-emerald-50/80 border-emerald-200 text-emerald-900';
+        } else if (loadRatio <= 90) {
+          badge.textContent = `Увага (${loadRatio}%)`;
+          badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800';
+          banner.textContent = `Увага (${ampPerCell.toFixed(1)} А на банку — ${loadRatio}% від паспорта): на затяжних підйомах батарея грітиметься та втрачатиме ресурс.${coldNote}`;
+          banner.className = 'rounded-2xl p-3 border text-xs leading-relaxed bg-amber-50/90 border-amber-200 text-amber-900';
+        } else {
+          badge.textContent = `Перевантаження! (${loadRatio}%)`;
+          badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-red-100 text-red-800';
+          banner.textContent = `Критичне перевантаження (${ampPerCell.toFixed(1)} А > ліміт ${spec.maxAmp} А): додайте паралелей (P) або візьміть високострумові банки.${coldNote}`;
+          banner.className = 'rounded-2xl p-3 border text-xs leading-relaxed bg-red-50/90 border-red-200 text-red-900';
+        }
+      }
+
+      const pCell = parseFloat(document.getElementById('inp-price-cell').value) || 0;
+      const pBms = parseFloat(document.getElementById('inp-price-bms').value) || 0;
+      const pWork = parseFloat(document.getElementById('inp-price-work').value) || 0;
+      const matTotal = Math.round((hasValidPack ? activeCellsCount : totalCells) * pCell + pBms);
+      document.getElementById('cost-materials').textContent = `${matTotal.toLocaleString('uk-UA')} грн`;
+      document.getElementById('cost-total').textContent = `${(matTotal + Math.round(pWork)).toLocaleString('uk-UA')} грн`;
+
+      renderCustomShapeEditor(layout);
+      render3DPack(layout);
+      if (state.viewMode === '2d') render2DSchematic(layout);
+      renderGuideModalTables(ctrlAmp);
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      t.classList.add('toast-enter');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => t.classList.add('hidden'), 2400);
+    }
+
+    function copyTextToClipboard(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Специфікацію скопійовано!');
+      } catch (e) {
+        showToast('Не вдалося скопіювати');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function setPackingMode(mode) {
+      state.packing = mode;
+      document.querySelectorAll('.packing-btn').forEach(b => {
+        const active = b.dataset.packing === mode;
+        b.classList.toggle('pill-btn-active', active);
+        b.classList.toggle('pill-btn-inactive', !active);
+      });
+      updateAll();
+    }
+
+    // Повне скидання всіх параметрів, інтерфейсу, «Своєї форми» та камери до стандарту 10S1P
+    function resetAllToDefault() {
+      try {
+        Object.assign(state, {
+          S: DEFAULT_CONFIG.S,
+          P: DEFAULT_CONFIG.P,
+          cellKey: DEFAULT_CONFIG.cellKey,
+          formatFilter: DEFAULT_CONFIG.formatFilter,
+          shape: DEFAULT_CONFIG.shape,
+          packing: DEFAULT_CONFIG.packing,
+          widthCells: DEFAULT_CONFIG.widthCells,
+          layers: DEFAULT_CONFIG.layers,
+          viewMode: DEFAULT_CONFIG.viewMode,
+          colorMode: DEFAULT_CONFIG.colorMode,
+          includeBmsSpace: DEFAULT_CONFIG.includeBmsSpace,
+          showNickel: DEFAULT_CONFIG.showNickel,
+          copperBusbar: DEFAULT_CONFIG.copperBusbar,
+          stripHoles: DEFAULT_CONFIG.stripHoles,
+          xrayMode: DEFAULT_CONFIG.xrayMode,
+          xrayLayerFilter: DEFAULT_CONFIG.xrayLayerFilter,
+          showLabels: DEFAULT_CONFIG.showLabels,
+          cameraView: DEFAULT_CONFIG.cameraView,
+          ctrlAmp: DEFAULT_CONFIG.ctrlAmp,
+          customMask: [],
+          customCols: DEFAULT_CONFIG.widthCells,
+          customRows: 4,
+          customInitialized: false
+        });
+        isPointerPainting = false;
+        ignoreNextClick = false;
+        lastCustomGridSignature = '';
+
+        // Скидання фільтра формату та списку моделей
+        document.querySelectorAll('.fmt-filter-btn').forEach(b => {
+          b.className = b.dataset.fmt === state.formatFilter
+            ? 'fmt-filter-btn px-2 py-0.5 rounded-full text-[11px] font-bold bg-zinc-900 text-white'
+            : 'fmt-filter-btn px-2 py-0.5 rounded-full text-[11px] font-bold bg-gray-100 text-gray-600';
+        });
+        populateCellDropdown();
+        document.getElementById('sel-cell').value = state.cellKey;
+        document.getElementById('custom-cell-panel').classList.add('hidden');
+
+        // Скидання полів власного елемента
+        document.getElementById('inp-cell-d').value = DEFAULT_CONFIG.customCell.d;
+        document.getElementById('inp-cell-h').value = DEFAULT_CONFIG.customCell.h;
+        document.getElementById('inp-cell-w').value = DEFAULT_CONFIG.customCell.w;
+        document.getElementById('inp-cell-cap').value = DEFAULT_CONFIG.customCell.cap;
+        document.getElementById('inp-cell-ir').value = DEFAULT_CONFIG.customCell.ir;
+        document.getElementById('inp-cell-amp').value = DEFAULT_CONFIG.customCell.amp;
+
+        // Скидання кнопок форми та укладки
+        document.querySelectorAll('.shape-btn').forEach(b => {
+          const active = b.dataset.shape === state.shape;
+          b.classList.toggle('pill-btn-active', active);
+          b.classList.toggle('pill-btn-inactive', !active);
+        });
+        document.querySelectorAll('.packing-btn').forEach(b => {
+          const active = b.dataset.packing === state.packing;
+          b.classList.toggle('pill-btn-active', active);
+          b.classList.toggle('pill-btn-inactive', !active);
+        });
+
+        // Скидання опцій конструкції
+        document.getElementById('chk-bms-space').checked = state.includeBmsSpace;
+        document.getElementById('chk-copper').checked = state.copperBusbar;
+        document.getElementById('chk-strip-holes').checked = state.stripHoles;
+
+        // Скидання струму контролера, кошторису та згортання блоку собівартості
+        document.getElementById('inp-ctrl-amp').value = state.ctrlAmp;
+        document.getElementById('inp-price-cell').value = DEFAULT_CONFIG.prices.cell;
+        document.getElementById('inp-price-bms').value = DEFAULT_CONFIG.prices.bms;
+        document.getElementById('inp-price-work').value = DEFAULT_CONFIG.prices.work;
+        const costDetails = document.getElementById('cost-total')?.closest('details');
+        if (costDetails) costDetails.open = false;
+
+        // Повернення до 3D-режиму та вигляду «Як справжні»
+        document.getElementById('container-3d').classList.remove('hidden');
+        document.getElementById('container-2d').classList.add('hidden');
+        const btn3d = document.getElementById('btn-mode-3d');
+        const btn2d = document.getElementById('btn-mode-2d');
+        btn3d.classList.add('pill-btn-active');
+        btn3d.classList.remove('pill-btn-inactive');
+        btn2d.classList.remove('pill-btn-active');
+        btn2d.classList.add('pill-btn-inactive');
+
+        const btnReal = document.getElementById('btn-color-real');
+        const btnGroups = document.getElementById('btn-color-groups');
+        btnReal.classList.add('pill-btn-active');
+        btnReal.classList.remove('pill-btn-inactive');
+        btnGroups.classList.remove('pill-btn-active');
+        btnGroups.classList.add('pill-btn-inactive');
+
+        // Скидання кнопок поверх 3D-сцени
+        const btnNickel = document.getElementById('btn-toggle-nickel');
+        btnNickel.textContent = 'Шини: Увімк';
+        btnNickel.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-zinc-900 text-white shadow-sm';
+
+        const btnXray = document.getElementById('btn-toggle-xray');
+        btnXray.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/95 text-zinc-800 border border-gray-300 shadow-sm';
+        document.getElementById('xray-filter-group').classList.add('hidden');
+        document.getElementById('xray-legend').classList.add('hidden');
+        document.querySelectorAll('.xray-filter-btn').forEach(b => {
+          if (b.dataset.xrayFilter === state.xrayLayerFilter) {
+            b.className = 'xray-filter-btn px-2 py-0.5 rounded-full text-[10px] font-bold bg-zinc-900 text-white';
+          } else {
+            const colorCls = b.dataset.xrayFilter === 'top' ? 'text-sky-700' : (b.dataset.xrayFilter === 'bottom' ? 'text-orange-700' : 'text-gray-700');
+            b.className = `xray-filter-btn px-2 py-0.5 rounded-full text-[10px] font-bold ${colorCls}`;
+          }
+        });
+
+        const btnLabels = document.getElementById('btn-toggle-labels');
+        btnLabels.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-zinc-900 text-white shadow-sm';
+
+        // Закриття модального довідника та повернення першої вкладки
+        document.getElementById('guide-modal').classList.add('hidden');
+        currentGuideTab = 'awg';
+        document.querySelectorAll('.guide-tab-btn').forEach(b => {
+          b.className = b.dataset.gtab === 'awg'
+            ? 'guide-tab-btn px-3 py-1.5 rounded-full text-xs font-bold bg-zinc-900 text-white'
+            : 'guide-tab-btn px-3 py-1.5 rounded-full text-xs font-bold bg-gray-100 text-gray-700';
+        });
+
+        updateAll();
+        onWindowResize();
+        setCameraView('iso');
+        showToast('Усе скинуто до стандарту 10S1P');
+      } catch (err) {
+        showToast('Не вдалося скинути налаштування');
+      }
+    }
+
+    function bindEvents() {
+      window.addEventListener('pointerup', () => { isPointerPainting = false; });
+      document.getElementById('btn-reset-all').addEventListener('click', resetAllToDefault);
+
+      // Керування кількістю послідовних (S) та паралельних (P) елементів
+      document.getElementById('btn-s-minus').addEventListener('click', () => {
+        if (state.S > 1) { state.S--; updateAll(); }
+      });
+      document.getElementById('btn-s-plus').addEventListener('click', () => {
+        if (state.S < 30) { state.S++; updateAll(); }
+      });
+      document.getElementById('btn-p-minus').addEventListener('click', () => {
+        if (state.shape === 'custom') {
+          showToast('У «Своїй формі» P рахується автоматично від кількості банок');
+          return;
+        }
+        if (state.P > 1) { state.P--; updateAll(); }
+      });
+      document.getElementById('btn-p-plus').addEventListener('click', () => {
+        if (state.shape === 'custom') {
+          showToast('У «Своїй формі» P рахується автоматично від кількості банок');
+          return;
+        }
+        if (state.P < 20) { state.P++; updateAll(); }
+      });
+
+      // Швидкі пресети S×P
+      document.querySelectorAll('.preset-sp-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.S = parseInt(btn.dataset.presetS, 10) || 10;
+          state.P = parseInt(btn.dataset.presetP, 10) || 4;
+          if (state.shape === 'custom') {
+            initCustomMaskFromCurrentPack(state.P);
+          } else if (state.shape === 'block') {
+            state.widthCells = Math.min(state.P, 8);
+          }
+          updateAll();
+          setCameraView(state.cameraView);
+        });
+      });
+
+      // Фільтр формату та вибір елемента
+      document.querySelectorAll('.fmt-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.formatFilter = btn.dataset.fmt;
+          document.querySelectorAll('.fmt-filter-btn').forEach(b => {
+            b.className = b === btn
+              ? 'fmt-filter-btn px-2 py-0.5 rounded-full text-[11px] font-bold bg-zinc-900 text-white'
+              : 'fmt-filter-btn px-2 py-0.5 rounded-full text-[11px] font-bold bg-gray-100 text-gray-600';
+          });
+          populateCellDropdown();
+          document.getElementById('custom-cell-panel').classList.toggle('hidden', state.cellKey !== 'custom');
+          updateAll();
+        });
+      });
+
+      document.getElementById('sel-cell').addEventListener('change', (e) => {
+        state.cellKey = e.target.value;
+        document.getElementById('custom-cell-panel').classList.toggle('hidden', state.cellKey !== 'custom');
+        updateAll();
+      });
+
+      ['inp-cell-d', 'inp-cell-h', 'inp-cell-w', 'inp-cell-cap', 'inp-cell-ir', 'inp-cell-amp'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updateAll);
+      });
+
+      // Форма акумулятора
+      document.querySelectorAll('.shape-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.shape = btn.dataset.shape;
+          document.querySelectorAll('.shape-btn').forEach(b => {
+            const active = b === btn;
+            b.classList.toggle('pill-btn-active', active);
+            b.classList.toggle('pill-btn-inactive', !active);
+          });
+          if (state.shape === 'custom') {
+            ensureCustomMaskInitialized();
+          }
+          updateAll();
+          setCameraView(state.cameraView);
+        });
+      });
+
+      // Елементи керування всередині конструктора «Своя форма»
+      document.querySelectorAll('.custom-pack-btn').forEach(btn => {
+        btn.addEventListener('click', () => setPackingMode(btn.dataset.packing));
+      });
+      document.getElementById('btn-cs-s-minus').addEventListener('click', () => {
+        if (state.S > 1) { state.S--; updateAll(); }
+      });
+      document.getElementById('btn-cs-s-plus').addEventListener('click', () => {
+        if (state.S < 30) { state.S++; updateAll(); }
+      });
+      document.getElementById('btn-cs-l-minus').addEventListener('click', () => {
+        if (state.layers > 1) { state.layers--; updateAll(); }
+      });
+      document.getElementById('btn-cs-l-plus').addEventListener('click', () => {
+        if (state.layers < 10) { state.layers++; updateAll(); }
+      });
+      document.getElementById('btn-cs-cols-minus').addEventListener('click', () => {
+        resizeCustomMask(state.customCols - 1, state.customRows);
+        updateAll();
+      });
+      document.getElementById('btn-cs-cols-plus').addEventListener('click', () => {
+        resizeCustomMask(state.customCols + 1, state.customRows);
+        updateAll();
+      });
+      document.getElementById('btn-cs-rows-minus').addEventListener('click', () => {
+        resizeCustomMask(state.customCols, state.customRows - 1);
+        updateAll();
+      });
+      document.getElementById('btn-cs-rows-plus').addEventListener('click', () => {
+        resizeCustomMask(state.customCols, state.customRows + 1);
+        updateAll();
+      });
+      document.getElementById('btn-custom-fill-sp').addEventListener('click', () => {
+        const targetP = Math.max(1, getCustomMaskStats().effP || state.P);
+        initCustomMaskFromCurrentPack(targetP);
+        updateAll();
+      });
+      document.getElementById('btn-custom-fill-all').addEventListener('click', () => {
+        ensureCustomMaskInitialized();
+        for (let r = 0; r < state.customRows; r++) {
+          for (let c = 0; c < state.customCols; c++) {
+            state.customMask[r][c] = true;
+          }
+        }
+        updateAll();
+      });
+      document.getElementById('btn-custom-clear').addEventListener('click', () => {
+        ensureCustomMaskInitialized();
+        for (let r = 0; r < state.customRows; r++) {
+          for (let c = 0; c < state.customCols; c++) {
+            state.customMask[r][c] = false;
+          }
+        }
+        updateAll();
+      });
+
+      // Укладка, ширина та шари
+      document.querySelectorAll('.packing-btn').forEach(btn => {
+        btn.addEventListener('click', () => setPackingMode(btn.dataset.packing));
+      });
+      document.getElementById('btn-w-minus').addEventListener('click', () => {
+        if (state.widthCells > 1) { state.widthCells--; updateAll(); }
+      });
+      document.getElementById('btn-w-plus').addEventListener('click', () => {
+        if (state.widthCells < 20) { state.widthCells++; updateAll(); }
+      });
+      document.getElementById('btn-l-minus').addEventListener('click', () => {
+        if (state.layers > 1) { state.layers--; updateAll(); }
+      });
+      document.getElementById('btn-l-plus').addEventListener('click', () => {
+        if (state.layers < 10) { state.layers++; updateAll(); }
+      });
+
+      // Конструктивні опції
+      document.getElementById('chk-bms-space').addEventListener('change', (e) => {
+        state.includeBmsSpace = e.target.checked;
+        updateAll();
+      });
+      document.getElementById('chk-copper').addEventListener('change', (e) => {
+        state.copperBusbar = e.target.checked;
+        updateAll();
+      });
+      document.getElementById('chk-strip-holes').addEventListener('change', (e) => {
+        state.stripHoles = e.target.checked;
+        updateAll();
+      });
+
+      // Стрес-тест та кошторис
+      ['inp-ctrl-amp', 'inp-price-cell', 'inp-price-bms', 'inp-price-work'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updateAll);
+      });
+
+      // Перемикачі режимів 3D / 2D та кольорів
+      document.getElementById('btn-mode-3d').addEventListener('click', () => {
+        state.viewMode = '3d';
+        document.getElementById('container-3d').classList.remove('hidden');
+        document.getElementById('container-2d').classList.add('hidden');
+        document.getElementById('btn-mode-3d').classList.add('pill-btn-active');
+        document.getElementById('btn-mode-3d').classList.remove('pill-btn-inactive');
+        document.getElementById('btn-mode-2d').classList.remove('pill-btn-active');
+        document.getElementById('btn-mode-2d').classList.add('pill-btn-inactive');
+        onWindowResize();
+        updateAll();
+      });
+      document.getElementById('btn-mode-2d').addEventListener('click', () => {
+        state.viewMode = '2d';
+        document.getElementById('container-3d').classList.add('hidden');
+        document.getElementById('container-2d').classList.remove('hidden');
+        document.getElementById('btn-mode-2d').classList.add('pill-btn-active');
+        document.getElementById('btn-mode-2d').classList.remove('pill-btn-inactive');
+        document.getElementById('btn-mode-3d').classList.remove('pill-btn-active');
+        document.getElementById('btn-mode-3d').classList.add('pill-btn-inactive');
+        updateAll();
+      });
+
+      document.getElementById('btn-color-real').addEventListener('click', () => {
+        state.colorMode = 'real';
+        document.getElementById('btn-color-real').classList.add('pill-btn-active');
+        document.getElementById('btn-color-real').classList.remove('pill-btn-inactive');
+        document.getElementById('btn-color-groups').classList.remove('pill-btn-active');
+        document.getElementById('btn-color-groups').classList.add('pill-btn-inactive');
+        updateAll();
+      });
+      document.getElementById('btn-color-groups').addEventListener('click', () => {
+        state.colorMode = 'groups';
+        document.getElementById('btn-color-groups').classList.add('pill-btn-active');
+        document.getElementById('btn-color-groups').classList.remove('pill-btn-inactive');
+        document.getElementById('btn-color-real').classList.remove('pill-btn-active');
+        document.getElementById('btn-color-real').classList.add('pill-btn-inactive');
+        updateAll();
+      });
+
+      document.getElementById('btn-toggle-nickel').addEventListener('click', (e) => {
+        state.showNickel = !state.showNickel;
+        e.target.textContent = state.showNickel ? 'Шини: Увімк' : 'Шини: Вимк';
+        e.target.className = state.showNickel
+          ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-zinc-900 text-white shadow-sm'
+          : 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/95 text-zinc-800 border border-gray-300 shadow-sm';
+        updateAll();
+      });
+
+      document.getElementById('btn-toggle-xray').addEventListener('click', (e) => {
+        state.xrayMode = !state.xrayMode;
+        e.target.className = state.xrayMode
+          ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-600 text-white shadow-sm'
+          : 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/95 text-zinc-800 border border-gray-300 shadow-sm';
+        document.getElementById('xray-filter-group').classList.toggle('hidden', !state.xrayMode);
+        document.getElementById('xray-legend').classList.toggle('hidden', !state.xrayMode);
+        updateAll();
+      });
+
+      document.querySelectorAll('.xray-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.xrayLayerFilter = btn.dataset.xrayFilter;
+          document.querySelectorAll('.xray-filter-btn').forEach(b => {
+            b.className = b === btn
+              ? 'xray-filter-btn px-2 py-0.5 rounded-full text-[10px] font-bold bg-zinc-900 text-white'
+              : 'xray-filter-btn px-2 py-0.5 rounded-full text-[10px] font-bold text-gray-700';
+          });
+          updateAll();
+        });
+      });
+
+      document.getElementById('btn-flip-view').addEventListener('click', () => {
+        setCameraView(state.cameraView === 'bottom' ? 'top' : 'bottom');
+      });
+      document.getElementById('btn-reset-cam').addEventListener('click', () => setCameraView('iso'));
+      document.getElementById('btn-toggle-labels').addEventListener('click', (e) => {
+        state.showLabels = !state.showLabels;
+        e.target.className = state.showLabels
+          ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-zinc-900 text-white shadow-sm'
+          : 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/95 text-zinc-800 border border-gray-300 shadow-sm';
+        updateAll();
+      });
+
+      const openGuide = () => { document.getElementById('guide-modal').classList.remove('hidden'); renderGuideModalTables(state.ctrlAmp); };
+      const closeGuide = () => document.getElementById('guide-modal').classList.add('hidden');
+      document.getElementById('btn-open-guide').addEventListener('click', openGuide);
+      document.getElementById('btn-awg-quick').addEventListener('click', openGuide);
+      document.getElementById('btn-close-guide').addEventListener('click', closeGuide);
+      document.getElementById('guide-modal').addEventListener('click', (e) => { if (e.target.id === 'guide-modal') closeGuide(); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeGuide(); });
+
+      document.querySelectorAll('.guide-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentGuideTab = btn.dataset.gtab;
+          document.querySelectorAll('.guide-tab-btn').forEach(b => {
+            b.className = b === btn
+              ? 'guide-tab-btn px-3 py-1.5 rounded-full text-xs font-bold bg-zinc-900 text-white'
+              : 'guide-tab-btn px-3 py-1.5 rounded-full text-xs font-bold bg-gray-100 text-gray-700';
+          });
+          renderGuideModalTables(state.ctrlAmp);
+        });
+      });
+
+      document.getElementById('btn-copy-spec').addEventListener('click', () => {
+        const spec = getActiveCellSpec();
+        const layout = computePackLayout();
+        const effP = layout.effP;
+        const ctrlAmp = Math.max(1, parseFloat(document.getElementById('inp-ctrl-amp').value) || 18);
+        const recCable = getRecommendedCable(ctrlAmp);
+        const recBusbar = getRecommendedBusbar(ctrlAmp);
+        const recBms = getRecommendedBms(ctrlAmp);
+        const vNom = (state.S * (spec.vNom || 3.65)).toFixed(1);
+        const vMax = (state.S * 4.2).toFixed(1);
+        const capAh = ((effP * spec.cap) / 1000).toFixed(1);
+        const energyWh = Math.round(parseFloat(vNom) * parseFloat(capAh));
+        const maxAmp = Math.round(effP * spec.maxAmp);
+        const costTotal = document.getElementById('cost-total').textContent;
+        const shapeNames = { block: 'Брусок', long: 'Довгий', stepped: 'Сходинкою', triangle: 'Трикутник під раму', custom: 'Своя форма' };
+        const packNames = { hex: 'Сотами (макс. економія)', grid_bare: 'Рівно без холдерів', grid: 'Рівними рядами (холдери)' };
+        const spareNote = layout.spareCount > 0 ? ` (+${layout.spareCount} зайвих/резерв)` : '';
+
+        copyTextToClipboard([
+          `Збірка АКБ ${state.S}S${effP}P (${layout.usedCells} шт.${spareNote})`,
+          `Елементи: ${spec.name} [${spec.format}]`,
+          `Напруга: ${vNom} В (макс. ${vMax} В)`,
+          `Ємність: ${capAh} А·год (~${energyWh} Вт·год)`,
+          `Макс. струм збірки: ${maxAmp} А | Контролер: ${ctrlAmp} А`,
+          `Габарити: ${layout.dimW} × ${layout.dimH} × ${layout.dimL} мм ≈ (крок ${layout.pitchX.toFixed(1)} мм)`,
+          `Форма / Укладка: ${shapeNames[state.shape] || state.shape} / ${packNames[state.packing] || state.packing}`,
+          `Рекомендовано: кабель ${recCable.awg}, роз'єм ${recCable.conn}, BMS ≥ ${recBms} А, шина ${recBusbar.size}`,
+          `Орієнтовна вартість: ${costTotal}`
+        ].join('\n'));
+      });
+    }
+
+    function onWindowResize() {
+      const container = document.getElementById('viewport-3d');
+      if (!container || !camera || !renderer || container.clientWidth === 0) return;
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    }
+
+    window.addEventListener('resize', onWindowResize);
+    window.addEventListener('load', () => {
+      state.showLabels = true;
+      const btnLabels = document.getElementById('btn-toggle-labels');
+      if (btnLabels) {
+        btnLabels.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-zinc-900 text-white shadow-sm';
+      }
+      populateCellDropdown();
+      init3D();
+      bindEvents();
+      updateAll();
+      setCameraView('iso');
+    });
+  </script>
+</body>
+</html>
